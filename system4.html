@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style id="authHide">html{visibility:hidden}</style>
+<script>
+/* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
+const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdkcXZtZ2t5eHZ5aWZocmZhcWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTkxMjAsImV4cCI6MjExMjAzNTEyMH0.3_kmjAKzXVu5miBGLnWV_kwwMcaswn2Nzq1JjPYP4FA';
+const CLOUD_TABLE = 'system4_data', CLOUD_ROW = 'shared', ATT_BUCKET = 'claims-attachments';
+/* ================================================== */
+(function(){
+  function toPortal(){ try{ (window.top||window).location.replace('index.html'); }catch(e){ location.replace('index.html'); } }
+  if(!window.supabase){ toPortal(); return; }
+  window.sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  window.authReady=window.sb.auth.getSession().then(function(r){
+    if(!(r.data&&r.data.session)){ toPortal(); return false; }
+    var h=document.getElementById('authHide'); if(h)h.remove(); return true;
+  }).catch(function(){ toPortal(); return false; });
+  window.sb.auth.onAuthStateChange(function(ev){ if(ev==='SIGNED_OUT')toPortal(); });
+})();
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מערכת ניהול תביעות והפעלת ביטוח</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#eef2f6; --panel:#ffffff; --ink:#0f2942; --muted:#64748b; --line:#dbe3ec;
+  --brand:#0d6e6e; --brand-d:#0a5757; --brand-l:#e6f4f4;
+  --navy:#12324f; --navy-d:#0d2740;
+  --accent:#c9822a;
+  --ok:#127a4b; --ok-bg:#e3f5ec; --warn:#9a6b00; --warn-bg:#fdf3d8; --bad:#b3261e; --bad-bg:#fbe6e5;
+  --shadow:0 1px 3px rgba(16,41,66,.08),0 6px 20px rgba(16,41,66,.06);
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:"Segoe UI",Rubik,Arial,"Helvetica Neue",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px}
+
+/* ---------- header ---------- */
+.topbar{position:sticky;top:0;z-index:40;background:linear-gradient(120deg,var(--navy),var(--navy-d));color:#fff;box-shadow:var(--shadow)}
+.topbar-in{max-width:1800px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1.15}
+.brand b{font-size:18px;font-weight:700;letter-spacing:.2px}
+.brand span{font-size:12px;color:#9fc6d6}
+.spacer{flex:1}
+.view-tabs{display:flex;gap:8px}
+.vtab{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:8px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;transition:.15s}
+.vtab:hover{background:rgba(255,255,255,.2)}
+.vtab.active{background:#fff;color:var(--navy)}
+.vtab b{background:rgba(0,0,0,.15);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.vtab.active b{background:var(--brand-l);color:var(--brand-d)}
+.conn{display:flex;align-items:center;gap:8px;font-size:12.5px;background:rgba(255,255,255,.1);padding:6px 12px;border-radius:999px}
+.dot{width:9px;height:9px;border-radius:50%;background:#e0b73a;box-shadow:0 0 0 3px rgba(224,183,58,.25)}
+.dot.on{background:#3ddc84;box-shadow:0 0 0 3px rgba(61,220,132,.25)}
+.dot.off{background:#e0554a;box-shadow:0 0 0 3px rgba(224,85,74,.25)}
+.top-btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:9px 14px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:.15s}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#b0721f}
+.btn-ghost{background:rgba(255,255,255,.12);color:#fff}
+.btn-ghost:hover{background:rgba(255,255,255,.22)}
+.btn-line{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn-line:hover{background:#f3f6f9}
+.btn-sm{padding:6px 10px;font-size:12.5px;border-radius:8px}
+.btn-danger{background:var(--bad-bg);color:var(--bad)}
+.btn-danger:hover{background:#f6d3d1}
+
+/* ---------- layout ---------- */
+.wrap{max-width:1800px;margin:0 auto;padding:18px 20px 60px}
+.notice{background:#fff7e6;border:1px solid #f0d79a;color:#7a5600;padding:12px 16px;border-radius:12px;margin-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.notice b{color:#5f4300}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px 17px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:5px;background:var(--brand)}
+.kpi .k-lbl{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.kpi .k-val{font-size:24px;font-weight:800;color:var(--navy)}
+.kpi .k-sub{font-size:11.5px;color:var(--muted);margin-top:3px}
+.kpi.amber::before{background:var(--accent)} .kpi.red::before{background:var(--bad)} .kpi.green::before{background:var(--ok)}
+
+/* ---------- toolbar ---------- */
+.toolbar{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;margin-bottom:16px}
+.tb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search-main{flex:1;min-width:220px;position:relative}
+.search-main input{width:100%;padding:11px 40px 11px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.search-main input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-l)}
+.search-main .mag{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:16px}
+.cross-notice{margin-top:10px;background:var(--brand-l);border:1px solid #bfe3e3;color:var(--brand-d);padding:9px 14px;border-radius:10px;font-size:13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.adv{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px;display:none}
+.adv.open{display:block}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.ff{display:flex;flex-direction:column;gap:5px}
+.ff label{font-size:11.5px;color:var(--muted);font-weight:600}
+.ff input,.ff select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.ff input:focus,.ff select:focus{outline:none;border-color:var(--brand)}
+.ff .rng{display:flex;gap:6px} .ff .rng input{width:50%}
+
+/* ---------- table ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-h{padding:13px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.card-h b{font-size:15px}
+.card-h .cnt{color:var(--muted);font-size:13px;font-weight:400}
+.tbl-scroll{overflow:auto;max-height:calc(100vh - 250px)}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:13px}
+thead th{position:sticky;top:0;background:#f3f7fa;color:var(--navy);text-align:right;padding:11px 10px;border-bottom:2px solid var(--line);font-weight:700;font-size:12.5px;cursor:pointer;user-select:none;white-space:normal;line-height:1.25;max-width:110px}
+thead th:hover{background:#e9f0f5}
+tbody td{padding:10px 12px;border-bottom:1px solid #eef2f6}
+tbody tr{cursor:pointer;transition:background .1s}
+tbody tr:hover{background:var(--brand-l)}
+tbody tr:nth-child(even){background:#fafcfd}
+tbody tr:nth-child(even):hover{background:var(--brand-l)}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.c-ok{background:var(--ok-bg);color:var(--ok)} .c-warn{background:var(--warn-bg);color:var(--warn)} .c-bad{background:var(--bad-bg);color:var(--bad)} .c-mut{background:#eef2f6;color:var(--muted)}
+.clip{display:inline-flex;align-items:center;gap:4px;color:var(--brand);font-weight:700}
+td.inline-actions{white-space:normal;padding:5px 6px;cursor:default}
+.inline-note{width:190px;min-height:32px;max-height:100px;resize:vertical;border:1px solid transparent;border-radius:7px;padding:6px 8px;font-size:12.5px;font-family:inherit;background:transparent;color:var(--ink);line-height:1.4}
+.inline-note::placeholder{color:#b6c2cd}
+.inline-note:hover{border-color:var(--line)}
+.inline-note:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 2px var(--brand-l)}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty .big{font-size:44px;margin-bottom:8px}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(12,25,40,.55);backdrop-filter:blur(2px);z-index:60;display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.3);width:100%;max-width:900px;overflow:hidden;animation:pop .18s ease}
+.modal.sm{max-width:520px}
+@keyframes pop{from{transform:translateY(-12px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+.modal-h{background:linear-gradient(120deg,var(--navy),var(--navy-d));color:#fff;padding:15px 20px;display:flex;align-items:center;gap:12px}
+.modal-h b{font-size:16px;flex:1}
+.modal-h .x{background:rgba(255,255,255,.15);border:0;color:#fff;width:32px;height:32px;border-radius:8px;font-size:18px;line-height:1}
+.modal-b{padding:20px;max-height:calc(100vh - 200px);overflow:auto}
+.modal-f{padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-start;background:#fafcfd}
+.sec{margin-bottom:20px}
+.sec-t{font-size:12.5px;font-weight:800;color:var(--brand);text-transform:none;margin-bottom:11px;padding-bottom:6px;border-bottom:2px solid var(--brand-l);display:flex;align-items:center;gap:7px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--muted);font-weight:600}
+.field .req{color:var(--bad)}
+.field input,.field select,.field textarea{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-l)}
+.field textarea{min-height:70px;resize:vertical}
+/* attachments */
+.att-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.att-row{display:flex;align-items:center;gap:10px;background:#f3f7fa;border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+.att-row .nm{flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.att-row .sz{font-size:11px;color:var(--muted)}
+.att-drop{border:2px dashed var(--line);border-radius:11px;padding:16px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;transition:.15s}
+.att-drop:hover{border-color:var(--brand);background:var(--brand-l);color:var(--brand)}
+/* toast */
+.toast-wrap{position:fixed;bottom:20px;inset-inline-start:20px;z-index:90;display:flex;flex-direction:column;gap:9px}
+.toast{background:var(--navy);color:#fff;padding:12px 16px;border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13.5px;max-width:360px;animation:sl .2s ease}
+.toast.ok{background:var(--ok)} .toast.err{background:var(--bad)} .toast.warn{background:var(--warn)}
+@keyframes sl{from{transform:translateX(-16px);opacity:0}to{transform:none;opacity:1}}
+.set-row{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.set-row label{font-weight:600;font-size:13px}
+.set-row .hint{font-size:11.5px;color:var(--muted)}
+.folder-box{display:flex;gap:9px;align-items:center;background:#f3f7fa;border:1px solid var(--line);border-radius:9px;padding:9px 12px}
+.folder-box .fn{flex:1;font-size:13px;font-weight:600}
+.copyr{text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px}
+mark{background:#ffe9a8;padding:0 2px;border-radius:3px}
+/* ---------- view (read-only) mode ---------- */
+.view-status-row{margin-bottom:16px}
+.chip.lg{font-size:13.5px;padding:5px 14px}
+.view-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
+.view-item{display:flex;flex-direction:column;gap:4px;min-width:0}
+.view-item .vl{font-size:11.5px;color:var(--muted);font-weight:600}
+.view-item .vv{font-size:13.5px;color:var(--ink);font-weight:600;word-break:break-word}
+.vmut{color:#b6c2cd;font-weight:600}
+.notes-block{white-space:pre-wrap;background:#f7fafc;border:1px solid var(--line);border-radius:9px;padding:11px 13px;font-size:13.5px;line-height:1.6}
+.view-meta{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);color:var(--muted);font-size:11.5px;line-height:1.8}
+@media print{
+  body *{visibility:hidden}
+  #ovView, #ovView *{visibility:visible}
+  #ovView{position:absolute;inset:0;background:#fff;padding:0;display:block;backdrop-filter:none}
+  #ovView .modal{box-shadow:none;max-width:100%;width:100%;margin:0;animation:none;border-radius:0}
+  #ovView .modal-h .x,#ovView .modal-f{display:none}
+  #ovView .modal-b{max-height:none;overflow:visible;padding:18px}
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><b>ניהול תביעות והפעלת ביטוח</b><span>מחלקת כספים · תאונות רכבי החברה</span></div>
+    <div class="view-tabs" id="viewTabs">
+      <button class="vtab active" data-view="open">📂 תביעות בטיפול <b id="vCountOpen">0</b></button>
+      <button class="vtab" data-view="closed">✅ תביעות סגורות <b id="vCountClosed">0</b></button>
+    </div>
+    <div class="spacer"></div>
+    <div class="conn" id="connBox" title="סטטוס חיבור למאגר"><span class="dot off" id="connDot"></span><span id="connTxt">לא מחובר למאגר</span></div>
+    <div class="top-btns">
+      <button class="btn btn-primary" id="btnNew">➕ תאונה חדשה</button>
+      <button class="btn btn-ghost" id="btnExport">⬇ ייצוא אקסל</button>
+      <button class="btn btn-ghost" id="btnRefresh" title="רענון מהמאגר">↻</button>
+      <button class="btn btn-ghost" id="btnSettings">⚙ הגדרות</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="banner"></div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="toolbar">
+    <div class="tb-row">
+      <div class="search-main"><span class="mag">🔎</span><input id="qsearch" placeholder="חיפוש חופשי בכל השדות — מספר רכב, לקוח, מספר תביעה, חברת ביטוח..."></div>
+      <button class="btn btn-line" id="btnAdv">☰ סינון מתקדם</button>
+      <button class="btn btn-line" id="btnReset">✕ איפוס סינון</button>
+    </div>
+    <div class="cross-notice" id="crossNotice" style="display:none"></div>
+    <div class="adv" id="advPanel"><div class="filter-grid" id="filterGrid"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><b id="cardTitle">רשימת תביעות</b><span class="cnt" id="rowCount"></span></div>
+    <div class="tbl-scroll"><table id="tbl"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+  </div>
+
+  <div class="copyr">© כל הזכויות שמורות לרו״ח איתי הולין</div>
+</div>
+
+<!-- view (read-only) modal -->
+<div class="overlay" id="ovView"><div class="modal"><div class="modal-h"><b id="viewTitle">תביעה</b><button class="x" data-close>✕</button></div>
+  <div class="modal-b" id="viewBody"></div>
+  <div class="modal-f">
+    <button class="btn btn-primary" id="btnViewEdit">✏️ עריכה</button>
+    <button class="btn btn-line" id="btnViewPrint">🖨️ הדפסה / PDF</button>
+    <button class="btn btn-line" id="btnViewExport">⬇ ייצוא לאקסל</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-line" data-close>סגירה</button>
+  </div>
+</div></div>
+
+<!-- record modal -->
+<div class="overlay" id="ovRec"><div class="modal"><div class="modal-h"><b id="recTitle">תאונה חדשה</b><button class="x" data-close>✕</button></div>
+  <div class="modal-b" id="recBody"></div>
+  <div class="modal-f">
+    <button class="btn btn-primary" id="btnSave">💾 שמירה</button>
+    <button class="btn btn-line" data-close>ביטול</button>
+    <div style="flex:1"></div>
+    <button class="btn btn-danger btn-sm" id="btnDelete" style="display:none">🗑 מחיקה</button>
+  </div>
+</div></div>
+
+<!-- settings modal -->
+<div class="overlay" id="ovSet"><div class="modal sm"><div class="modal-h"><b>הגדרות</b><button class="x" data-close>✕</button></div>
+  <div class="modal-b">
+    <div class="set-row">
+      <label>שם משתמש (לשיוך עריכות ומניעת דריסה)</label>
+      <input id="setUser" placeholder="לדוגמה: איתי">
+      <span class="hint">מזהה מי ביצע כל עדכון ומשמש במנגנון הנעילה.</span>
+    </div>
+    <div class="set-row">
+      <label>אחסון</label>
+      <div class="folder-box"><span class="fn" id="setFolderName">ענן (Supabase)</span></div>
+      <span class="hint">קובץ <code>data.json</code> ותיקיית <code>attachments</code> נשמרים כאן. יש לבחור את אותה תיקייה בכל המחשבים (למשל כונן רשת משותף). נתמך ב-Chrome / Edge.</span>
+    </div>
+    <div class="set-row">
+      <label>סנכרון אוטומטי</label>
+      <select id="setPoll">
+        <option value="10000">כל 10 שניות</option>
+        <option value="20000" selected>כל 20 שניות</option>
+        <option value="45000">כל 45 שניות</option>
+        <option value="0">כבוי</option>
+      </select>
+      <span class="hint">קורא מחדש את המאגר כדי לראות עדכונים של משתמשים אחרים.</span>
+    </div>
+  </div>
+  <div class="modal-f"><button class="btn btn-primary" id="btnSaveSet">שמירת הגדרות</button><button class="btn btn-line" data-close>סגור</button></div>
+</div></div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+/* ============================================================
+   מערכת ניהול תביעות — קובץ HTML יחיד, מאגר JSON משותף
+   אחסון: File System Access API (Chrome/Edge)
+   מניעת דריסה: נעילה מייעצת (data.lock) + בדיקת גרסה אופטימית
+   ============================================================ */
+
+/* ---------- field schema ---------- */
+const FIELDS = [
+  {key:'status',          label:'סטטוס',                    type:'select', sec:'סטטוס', req:true, table:true,
+    options:[{v:'open',l:'בטיפול'},{v:'closed',l:'הסתיים'}]},
+  {key:'vehicleNumber',   label:'מספר רכב',                 type:'text',  sec:'זיהוי', req:true, table:true},
+  {key:'accidentDate',    label:'תאריך התאונה',             type:'date',  sec:'זיהוי', table:true},
+  {key:'customerType',    label:'סוג לקוח',                 type:'select', sec:'זיהוי',
+    options:[{v:'leasing',l:'ליסינג'},{v:'rental',l:'השכרה'},{v:'other',l:'אחר'}]},
+  {key:'insuranceActivated',label:'הופעל ביטוח',           type:'bool',  sec:'ביטוח והשתתפות עצמית', table:true, tl:'כן', fl:'לא'},
+  {key:'claimAmount',label:'סכום התביעה',type:'money',sec:'ביטוח והשתתפות עצמית'},
+  {key:'claimNumber',     label:'מספר תאונה/תביעה',         type:'text',  sec:'ביטוח והשתתפות עצמית', table:true},
+  {key:'caseFileNumber',  label:'מספר תיק תאונה במערכת',    type:'text',  sec:'ביטוח והשתתפות עצמית'},
+  {key:'deductibleAmount',label:'גובה השתתפות עצמית',       type:'money', sec:'ביטוח והשתתפות עצמית', table:true},
+  {key:'deductiblePaid',  label:'השתתפות עצמית שולמה',      type:'bool',  sec:'ביטוח והשתתפות עצמית', table:true, tl:'שולמה', fl:'לא שולמה'},
+  {key:'deductiblePaidDate',label:'תאריך תשלום השתתפות עצמית',type:'date',sec:'ביטוח והשתתפות עצמית'},
+  {key:'insuranceReceivedAmount',label:'סכום שהתקבל מהביטוח',type:'money',sec:'ביטוח והשתתפות עצמית'},
+  {key:'insuranceReceivedDate',label:'תאריך קבלה',type:'date',sec:'ביטוח והשתתפות עצמית'},
+  {key:'releaseLetterReceived',label:'התקבל כתב סילוק לצד ג׳',type:'bool',sec:'צד ג׳',tl:'כן',fl:'לא'},
+  {key:'settlementAmount',label:'סכום הסילוק לצד ג׳',type:'money',sec:'צד ג׳', table:true},
+  {key:'thirdPartyName',label:'שם צד ג׳',type:'text',sec:'צד ג׳'},
+  {key:'thirdPartyId',label:'ת.ז/ח.פ צד ג׳',type:'text',sec:'צד ג׳'},
+  {key:'settlementPaid',label:'שולם (סילוק צד ג׳)',type:'bool',sec:'צד ג׳',tl:'כן',fl:'לא', table:true},
+  {key:'settlementPaidDate',label:'תאריך תשלום (סילוק צד ג׳)',type:'date',sec:'צד ג׳'},
+  {key:'shouldChargeCustomer', label:'האם לחייב לקוח',       type:'bool',  sec:'חיוב לקוח', tl:'כן', fl:'לא'},
+  {key:'customerId',      label:'מס׳ לקוח במערכת',          type:'text',  sec:'חיוב לקוח'},
+  {key:'customerName',    label:'שם הלקוח',                 type:'text',  sec:'חיוב לקוח', table:true},
+  {key:'customerChargeAmount',label:'גובה חיוב הלקוח',      type:'money', sec:'חיוב לקוח', table:true},
+  {key:'customerCharged', label:'האם הלקוח חויב',           type:'bool',  sec:'חיוב לקוח', tl:'כן', fl:'לא', table:true},
+  {key:'customerChargeDate',label:'תאריך חיוב הלקוח',       type:'date',  sec:'חיוב לקוח'},
+  {key:'isPledged',       label:'הרכב משועבד',              type:'bool',  sec:'שעבוד', tl:'כן', fl:'לא'},
+  {key:'pledgeHolder',    label:'גורם המשעבד',              type:'text',  sec:'שעבוד'},
+  {key:'intentLetterRequired', label:'צריך לקבל מכתב כוונות מהמשעבד', type:'bool', sec:'שעבוד', tl:'כן', fl:'לא'},
+  {key:'intentLetterReceived', label:'התקבל מכתב כוונות',   type:'bool',  sec:'שעבוד', tl:'כן', fl:'לא'},
+  {key:'hasDepreciation', label:'ירידת ערך',                type:'bool',  sec:'ירידת ערך', table:true, tl:'כן', fl:'לא'},
+  {key:'thirdPartyInsurer',label:'חברת ביטוח צד ג׳',        type:'text',  sec:'ירידת ערך'},
+  {key:'depreciationAmount',label:'גובה ירידת הערך',        type:'money', sec:'ירידת ערך'},
+  {key:'depreciationReceived',label:'התקבל כסף מירידת ערך', type:'bool',  sec:'ירידת ערך', tl:'כן', fl:'לא'},
+  {key:'thirdPartyReceivedDate',label:'תאריך קבלת כסף',     type:'date', sec:'ירידת ערך'},
+  {key:'notes',           label:'הערות',                    type:'textarea', sec:'הערות', full:true},
+  {key:'actionItems',     label:'נושאים לטיפול',            type:'textarea', sec:'הערות', full:true},
+];
+const F = Object.fromEntries(FIELDS.map(f=>[f.key,f]));
+const SECTIONS = [...new Set(FIELDS.map(f=>f.sec))];
+const DATA_FILE='data.json', LOCK_FILE='data.lock', LOCK_TTL=12000;
+
+/* ---------- state ---------- */
+let dirHandle=null, dbVersion=0, records=[], editing=null, pollTimer=null;
+let filters={}, qtext='';
+let sortCol='accidentDate', sortDir=-1;
+let currentView=(localStorage.getItem('claims_view')==='closed')?'closed':'open';
+let viewingId=null;
+let inlineEditFocused=false;
+const settings={user:localStorage.getItem('claims_user')||'', poll:+(localStorage.getItem('claims_poll')||20000)};
+
+/* ---------- tiny helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const money=v=>(v==null||v==='')?'':new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',maximumFractionDigits:0}).format(+v);
+const dstr=v=>{if(!v)return'';const d=new Date(v);if(isNaN(d))return v;return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const now=()=>new Date().toISOString();
+const uid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const daysSince=d=>{if(!d)return 0;return Math.max(0,Math.round((Date.now()-new Date(d).getTime())/86400000));};
+/* thousands-separated number editing */
+function fmtNum(v){ if(v===''||v==null||isNaN(+v))return ''; return Number(v).toLocaleString('en-US'); }
+function parseNum(s){ if(s==null)return ''; const clean=String(s).replace(/,/g,'').replace(/[^\d-]/g,''); if(clean===''||clean==='-')return ''; const n=+clean; return isNaN(n)?'':n; }
+function onMoneyInput(e){
+  const inp=e.target; const fromEnd=inp.value.length-inp.selectionStart;
+  const digits=inp.value.replace(/[^\d-]/g,''); const neg=digits.startsWith('-'); const num=digits.replace(/-/g,'');
+  const out=num?(neg?'-':'')+Number(num).toLocaleString('en-US'):(neg?'-':'');
+  inp.value=out; const pos=Math.max(0,out.length-fromEnd); inp.setSelectionRange(pos,pos);
+}
+/* DD/MM/YYYY date editing (stored internally as YYYY-MM-DD) */
+function fmtDateDMY(iso){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso||''); return m? m[3]+'/'+m[2]+'/'+m[1] : ''; }
+function parseDateDMY(s){
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s||'').trim());
+  if(!m)return '';
+  const d=+m[1],mo=+m[2],y=+m[3];
+  if(d<1||d>31||mo<1||mo>12)return '';
+  return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function onDateInput(e){
+  const inp=e.target; const digits=inp.value.replace(/\D/g,'').slice(0,8);
+  let out=digits;
+  if(digits.length>4)out=digits.slice(0,2)+'/'+digits.slice(2,4)+'/'+digits.slice(4);
+  else if(digits.length>2)out=digits.slice(0,2)+'/'+digits.slice(2);
+  inp.value=out;
+}
+function normalizeStatus(r){ if(r.status!=='open'&&r.status!=='closed')r.status='open'; return r; }
+function normalizeRecords(arr){ (arr||[]).forEach(normalizeStatus); return arr; }
+function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='.3s';setTimeout(()=>t.remove(),300);},kind==='err'?5000:3200);}
+
+/* ---------- אחסון בענן (Supabase) ---------- */
+const FS_OK = true;
+const CLOUD = {name:'ענן'};
+let REMOTE_VER=0;
+async function readDB(){
+  const {data,error}=await sb.from(CLOUD_TABLE).select('data,version').eq('id',CLOUD_ROW).maybeSingle();
+  if(error)throw new Error(error.message);
+  if(!data){REMOTE_VER=0;return null;}
+  REMOTE_VER=data.version;
+  return data.data;
+}
+/* כתיבה עם בדיקת גרסה (מניעת דריסה); true בהצלחה, false בהתנגשות */
+async function writeDB(doc){
+  if(REMOTE_VER===0){
+    const {error}=await sb.from(CLOUD_TABLE).insert({id:CLOUD_ROW,data:doc,version:1});
+    if(error){if(error.code==='23505')return false;throw new Error(error.message);}
+    REMOTE_VER=1;return true;
+  }
+  const {data,error}=await sb.from(CLOUD_TABLE).update({data:doc,version:REMOTE_VER+1,updated_at:new Date().toISOString()}).eq('id',CLOUD_ROW).eq('version',REMOTE_VER).select('version');
+  if(error)throw new Error(error.message);
+  if(!data||!data.length)return false;
+  REMOTE_VER=data[0].version;return true;
+}
+
+/* ---------- load / save ---------- */
+async function loadData(silent){
+  if(!dirHandle){renderAll();return;}
+  try{
+    const db=await readDB();
+    if(db && Array.isArray(db.records)){ records=normalizeRecords(db.records); dbVersion=db.version||0; }
+    else { records=[]; dbVersion=0; }
+    setConn('on','מחובר · ענן');
+    renderAll();
+    if(!silent)toast('המאגר נטען ('+records.length+' תביעות)','ok');
+  }catch(e){ setConn('off','שגיאת טעינה'); toast('שגיאה בטעינת המאגר: '+e.message,'err'); }
+}
+// optimistic-merge save of a single record (קריאה טרייה + מיזוג + כתיבה עם בדיקת גרסה; בהתנגשות מנסים שוב)
+async function saveRecordToDisk(rec,isDelete){
+  if(!dirHandle) throw new Error('לא מחובר לענן — נסה לרענן את הדף.');
+  let saved=false;
+  for(let attempt=0;attempt<6&&!saved;attempt++){
+    const fresh=(await readDB())||{version:0,records:[]};
+    fresh.records=fresh.records||[];
+    const idx=fresh.records.findIndex(r=>r.id===rec.id);
+    if(isDelete){
+      if(idx>=0)fresh.records.splice(idx,1);
+    }else{
+      if(idx>=0){
+        // conflict check: someone changed this record since we opened it
+        if(rec._loadedUpdatedAt && fresh.records[idx].updatedAt && fresh.records[idx].updatedAt!==rec._loadedUpdatedAt){
+          throw new Error('CONFLICT');
+        }
+        rec.updatedAt=now(); rec.updatedBy=settings.user||'—';
+        const {_loadedUpdatedAt,_loadedStatus,...clean}=rec; fresh.records[idx]=clean;
+      }else{
+        rec.createdAt=now(); rec.createdBy=settings.user||'—'; rec.updatedAt=rec.createdAt; rec.updatedBy=rec.createdBy;
+        const {_loadedUpdatedAt,_loadedStatus,...clean}=rec; fresh.records.push(clean);
+      }
+    }
+    fresh.version=(fresh.version||0)+1; fresh.updatedAt=now(); fresh.updatedBy=settings.user||'—';
+    if(await writeDB(fresh)){ records=fresh.records; dbVersion=fresh.version; saved=true; }
+  }
+  if(!saved) throw new Error('המאגר עמוס כרגע — נסה שוב בעוד רגע');
+  renderAll();
+}
+// inline "topics to handle" edit directly from the main table
+async function saveActionItems(id,value){
+  if(!dirHandle){ toast('לא חוברה תיקיית מאגר — לא ניתן לשמור. פתח הגדרות ובחר תיקייה.','err'); renderAll(); return; }
+  const r=records.find(x=>x.id===id); if(!r)return;
+  const payload=JSON.parse(JSON.stringify(r));
+  payload.actionItems=value; payload._loadedUpdatedAt=r.updatedAt||'';
+  try{
+    await saveRecordToDisk(payload,false);
+    toast('נושאים לטיפול עודכן','ok');
+  }catch(e){
+    if(e.message==='CONFLICT'){ toast('הרשומה עודכנה ע״י משתמש אחר בינתיים — טוען מחדש','err'); await loadData(true); }
+    else{ toast('שגיאה בשמירה: '+e.message,'err'); renderAll(); }
+  }
+}
+
+/* ---------- attachments ---------- */
+function safeSeg(s){return String(s||'').replace(/[\\/:*?"<>|]+/g,'_').replace(/\s+/g,'_').trim()||'_';}
+async function writeAttachment(file,vehicle){
+  if(!dirHandle) throw new Error('לא מחובר לענן');
+  const veh=String(vehicle||'').replace(/[^A-Za-z0-9]/g,'')||'x';
+  const ext=(/\.([A-Za-z0-9]{1,8})$/.exec(file.name)||[])[1]||'bin';
+  const path='attachments/'+veh+'/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)+'.'+ext;
+  const {error}=await sb.storage.from(ATT_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+  if(error) throw new Error(error.message);
+  return {name:file.name, path, size:file.size, addedAt:now(), addedBy:settings.user||'—'};
+}
+async function openAttachment(path){
+  const w=window.open('','_blank');
+  try{
+    const {data,error}=await sb.storage.from(ATT_BUCKET).createSignedUrl(path,300);
+    if(error||!data)throw new Error(error?error.message:'לא נמצא');
+    if(w)w.location.href=data.signedUrl; else window.open(data.signedUrl,'_blank');
+  }catch(e){ if(w)w.close(); toast('לא ניתן לפתוח את הקובץ (ייתכן שטרם הועלה לענן): '+e.message,'err'); }
+}
+
+/* ---------- connection indicator ---------- */
+function setConn(state,txt){const d=$('#connDot');d.className='dot '+(state==='on'?'on':state==='off'?'off':'');$('#connTxt').textContent=txt;}
+
+/* ---------- polling ---------- */
+function startPoll(){ stopPoll(); if(settings.poll>0)pollTimer=setInterval(async()=>{
+  if(!dirHandle||editing||inlineEditFocused)return;
+  try{ const db=await readDB();
+    if(db && (db.version||0)!==dbVersion){ records=normalizeRecords(db.records||[]); dbVersion=db.version||0; renderAll(); toast('המאגר עודכן ע״י משתמש אחר','warn'); }
+  }catch(e){}
+},settings.poll); }
+function stopPoll(){ if(pollTimer)clearInterval(pollTimer); pollTimer=null; }
+
+/* ---------- filtering ---------- */
+function matchesQuery(r,q){
+  if(!q)return true;
+  return FIELDS.some(f=>{
+    let v=r[f.key]; if(v==null||v==='')return false;
+    if(f.type==='bool')v=v?f.tl:f.fl;
+    else if(f.type==='select'){ const o=f.options.find(o=>o.v===v); v=o?o.l:v; }
+    return String(v).toLowerCase().includes(q);
+  });
+}
+function matchesAdvFilters(r){
+  for(const f of FIELDS){
+    const fv=filters[f.key];
+    if(fv==null||fv==='')continue;
+    if(f.type==='text'||f.type==='textarea'){ if(!String(r[f.key]||'').toLowerCase().includes(String(fv).toLowerCase()))return false; }
+    else if(f.type==='select'){ if(r[f.key]!==fv)return false; }
+    else if(f.type==='bool'){ const want=fv==='1'; if(!!r[f.key]!==want)return false; }
+    else if(f.type==='date'){ if(fv.from&&!(r[f.key]&&r[f.key]>=fv.from))return false; if(fv.to&&!(r[f.key]&&r[f.key]<=fv.to))return false; }
+    else if(f.type==='money'){ if(fv.min!==''&&!((+r[f.key]||0)>=+fv.min))return false; if(fv.max!==''&&!((+r[f.key]||0)<=+fv.max))return false; }
+  }
+  return true;
+}
+function applyFilters(){
+  const q=qtext.trim().toLowerCase();
+  let out=records.filter(r=>r.status===currentView && matchesQuery(r,q) && matchesAdvFilters(r));
+  // sort
+  const sf=F[sortCol];
+  out.sort((a,b)=>{
+    let av=a[sortCol],bv=b[sortCol];
+    if(sf&&sf.type==='money'){av=+av||null;bv=+bv||null;}
+    else if(sf&&sf.type==='bool'){av=av?1:0;bv=bv?1:0;}
+    const an=(av==null||av===''),bn=(bv==null||bv==='');
+    if(an&&bn)return 0; if(an)return 1; if(bn)return -1;
+    const c=(typeof av==='number'&&typeof bv==='number')?av-bv:String(av).localeCompare(String(bv),'he');
+    return c*sortDir;
+  });
+  return out;
+}
+function crossViewCount(){
+  const q=qtext.trim().toLowerCase();
+  if(!q)return 0;
+  const other=currentView==='open'?'closed':'open';
+  return records.filter(r=>r.status===other && matchesQuery(r,q)).length;
+}
+
+/* ---------- render ---------- */
+// table column order is defined explicitly (independent from the field-card section order)
+const TABLE_COLUMN_KEYS=['status','vehicleNumber','accidentDate','claimNumber','insuranceActivated','deductibleAmount','deductiblePaid','customerType','customerName','customerChargeAmount','customerCharged','settlementAmount','settlementPaid','hasDepreciation'];
+const TCOLS=TABLE_COLUMN_KEYS.map(k=>F[k]);
+function renderHead(){
+  $('#thead').innerHTML=TCOLS.map(f=>`<th data-k="${f.key}">${f.label}</th>`).join('')+'<th>קבצים</th><th>נושאים לטיפול</th>';
+  $$('#thead th[data-k]').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;if(sortCol===k)sortDir=-sortDir;else{sortCol=k;sortDir=1;}renderBody();}));
+}
+function cellHtml(r,f){
+  const v=r[f.key];
+  if(f.type==='money')return money(v);
+  if(f.type==='date')return dstr(v);
+  if(f.type==='bool'){
+    if(v==null||v==='')return '<span class="chip c-mut">—</span>';
+    let cls='c-mut';
+    if(f.key==='deductiblePaid')cls=v?'c-ok':'c-bad';
+    else if(f.key==='insuranceActivated')cls=v?'c-ok':'c-mut';
+    else if(f.key==='isPledged')cls=v?'c-warn':'c-mut';
+    else if(f.key==='hasDepreciation')cls=v?'c-warn':'c-mut';
+    else if(f.key==='depreciationReceived')cls=v?'c-ok':'c-warn';
+    return `<span class="chip ${cls}">${v?f.tl:f.fl}</span>`;
+  }
+  if(f.type==='select'){
+    const o=f.options.find(o=>o.v===v);
+    if(!o)return '<span class="chip c-mut">—</span>';
+    const cls=f.key==='status'?(v==='closed'?'c-ok':'c-warn'):'c-mut';
+    return `<span class="chip ${cls}">${o.l}</span>`;
+  }
+  return esc(v);
+}
+function renderBody(){
+  const list=applyFilters();
+  $('#cardTitle').textContent = currentView==='open' ? 'רשימת תביעות בטיפול' : 'רשימת תביעות שהסתיימו';
+  // sort arrows
+  $$('#thead th[data-k]').forEach(th=>{const k=th.dataset.k;const base=F[k].label;th.innerHTML=base+' <span style="font-size:10px;color:'+(k===sortCol?'#c9822a':'#b6c2cd')+'">'+(k===sortCol?(sortDir>0?'▲':'▼'):'⇅')+'</span>';});
+  const viewTotal=records.filter(r=>r.status===currentView).length;
+  $('#rowCount').textContent='· '+list.length+' מתוך '+viewTotal;
+  if(!list.length){ $('#tbody').innerHTML=`<tr><td colspan="${TCOLS.length+2}"><div class="empty"><div class="big">📋</div>${viewTotal?'לא נמצאו תביעות התואמות לסינון':(currentView==='open'?'אין תביעות בטיפול — לחץ על «תאונה חדשה» כדי להתחיל':'אין עדיין תביעות שהסתיימו')}</div></td></tr>`; }
+  else{
+    $('#tbody').innerHTML=list.map(r=>{
+      const cells=TCOLS.map(f=>`<td>${cellHtml(r,f)}</td>`).join('');
+      const na=(r.attachments||[]).length;
+      const clip=na?`<span class="clip">📎 ${na}</span>`:'<span style="color:#b6c2cd">—</span>';
+      const actTd=`<td class="inline-actions"><textarea class="inline-note" data-act="${r.id}" rows="1" placeholder="הוסף נושא לטיפול...">${esc(r.actionItems||'')}</textarea></td>`;
+      return `<tr data-id="${r.id}">${cells}<td>${clip}</td>${actTd}</tr>`;
+    }).join('');
+    $$('#tbody tr[data-id]').forEach(tr=>tr.addEventListener('click',e=>{ if(e.target.closest('.inline-actions'))return; openView(tr.dataset.id); }));
+    $$('#tbody .inline-note').forEach(ta=>{
+      ta.addEventListener('mousedown',e=>e.stopPropagation());
+      ta.addEventListener('click',e=>e.stopPropagation());
+      ta.addEventListener('focus',()=>{inlineEditFocused=true;});
+      ta.addEventListener('blur',()=>{
+        inlineEditFocused=false;
+        const id=ta.dataset.act, val=ta.value.trim();
+        const rec=records.find(x=>x.id===id);
+        if(rec && (rec.actionItems||'')!==val) saveActionItems(id,val);
+      });
+    });
+  }
+  renderCrossNotice();
+}
+function renderCrossNotice(){
+  const el=$('#crossNotice');
+  const n=crossViewCount();
+  if(!n){ el.style.display='none'; el.innerHTML=''; return; }
+  const otherView=currentView==='open'?'closed':'open';
+  const otherLabel=otherView==='open'?'תביעות בטיפול':'תביעות סגורות';
+  el.style.display='flex';
+  el.innerHTML=`🔎 נמצאו <b>${n}</b> תוצאות נוספות התואמות לחיפוש במסך <b>${esc(otherLabel)}</b><button class="btn btn-line btn-sm" id="btnJumpView">עבור למסך ${esc(otherLabel)}</button>`;
+  $('#btnJumpView').addEventListener('click',()=>switchView(otherView));
+}
+function renderViewTabs(){
+  $('#vCountOpen').textContent=records.filter(r=>r.status==='open').length;
+  $('#vCountClosed').textContent=records.filter(r=>r.status==='closed').length;
+  $$('.vtab').forEach(b=>b.classList.toggle('active', b.dataset.view===currentView));
+}
+function switchView(v){
+  if(v!==currentView){ currentView=v; localStorage.setItem('claims_view',v); }
+  renderAll();
+}
+function renderKpis(){
+  if(currentView==='open'){
+    const list=records.filter(r=>r.status==='open');
+    const n=list.length;
+    const noInsurance=list.filter(r=>!r.insuranceActivated).length;
+    const openDed=list.filter(r=>(+r.deductibleAmount>0)&&!r.deductiblePaid);
+    const openDedSum=openDed.reduce((a,r)=>a+(+r.deductibleAmount||0),0);
+    const depOpen=list.filter(r=>r.hasDepreciation&&!r.depreciationReceived);
+    const depOpenSum=depOpen.reduce((a,r)=>a+(+r.depreciationAmount||0),0);
+    const avgDays=n?Math.round(list.reduce((a,r)=>a+daysSince(r.accidentDate),0)/n):0;
+    $('#kpis').innerHTML=`
+      <div class="kpi"><div class="k-lbl">תביעות בטיפול</div><div class="k-val">${n}</div><div class="k-sub">${noInsurance} ללא הפעלת ביטוח</div></div>
+      <div class="kpi red"><div class="k-lbl">השתתפות עצמית לא שולמה</div><div class="k-val">${money(openDedSum)||'₪0'}</div><div class="k-sub">${openDed.length} תביעות</div></div>
+      <div class="kpi amber"><div class="k-lbl">ירידת ערך שטרם התקבלה</div><div class="k-val">${money(depOpenSum)||'₪0'}</div><div class="k-sub">${depOpen.length} תיקים מול צד ג׳</div></div>
+      <div class="kpi"><div class="k-lbl">ותק ממוצע בטיפול</div><div class="k-val">${avgDays} ימים</div><div class="k-sub">מאז מועד התאונה</div></div>`;
+  }else{
+    const list=records.filter(r=>r.status==='closed');
+    const n=list.length;
+    const receivedSum=list.reduce((a,r)=>a+(+r.insuranceReceivedAmount||0),0);
+    const chargeSum=list.reduce((a,r)=>a+(+r.customerChargeAmount||0),0);
+    const withDur=list.filter(r=>r.closedAt&&r.accidentDate);
+    const avgClose=withDur.length?Math.round(withDur.reduce((a,r)=>a+Math.max(0,(new Date(r.closedAt)-new Date(r.accidentDate))/86400000),0)/withDur.length):null;
+    $('#kpis').innerHTML=`
+      <div class="kpi green"><div class="k-lbl">תביעות שהסתיימו</div><div class="k-val">${n}</div><div class="k-sub">מכלל התביעות</div></div>
+      <div class="kpi green"><div class="k-lbl">סה״כ התקבל מהביטוח</div><div class="k-val">${money(receivedSum)||'₪0'}</div><div class="k-sub">בתביעות שנסגרו</div></div>
+      <div class="kpi"><div class="k-lbl">סה״כ חיובי לקוחות</div><div class="k-val">${money(chargeSum)||'₪0'}</div><div class="k-sub">בתביעות שנסגרו</div></div>
+      <div class="kpi"><div class="k-lbl">זמן טיפול ממוצע</div><div class="k-val">${avgClose==null?'—':avgClose+' ימים'}</div><div class="k-sub">מהתאונה ועד הסגירה</div></div>`;
+  }
+}
+function renderAll(){ renderViewTabs(); renderKpis(); renderBody(); }
+
+/* ---------- advanced filter panel ---------- */
+function buildFilters(){
+  $('#filterGrid').innerHTML=FIELDS.filter(f=>f.key!=='status').map(f=>{
+    if(f.type==='bool')return `<div class="ff"><label>${f.label}</label><select data-fk="${f.key}"><option value="">הכל</option><option value="1">${f.tl}</option><option value="0">${f.fl}</option></select></div>`;
+    if(f.type==='select')return `<div class="ff"><label>${f.label}</label><select data-fk="${f.key}"><option value="">הכל</option>${f.options.map(o=>`<option value="${o.v}">${o.l}</option>`).join('')}</select></div>`;
+    if(f.type==='date')return `<div class="ff"><label>${f.label}</label><div class="rng"><input type="text" inputmode="numeric" maxlength="10" data-fk="${f.key}" data-part="from" data-date="1" placeholder="מ- DD/MM/YYYY"><input type="text" inputmode="numeric" maxlength="10" data-fk="${f.key}" data-part="to" data-date="1" placeholder="עד DD/MM/YYYY"></div></div>`;
+    if(f.type==='money')return `<div class="ff"><label>${f.label}</label><div class="rng"><input type="text" inputmode="numeric" data-fk="${f.key}" data-part="min" data-money="1" placeholder="מ-"><input type="text" inputmode="numeric" data-fk="${f.key}" data-part="max" data-money="1" placeholder="עד"></div></div>`;
+    return `<div class="ff"><label>${f.label}</label><input type="text" data-fk="${f.key}" placeholder="הכל"></div>`;
+  }).join('');
+  $$('#filterGrid [data-money]').forEach(el=>el.addEventListener('input',onMoneyInput));
+  $$('#filterGrid [data-date]').forEach(el=>el.addEventListener('input',onDateInput));
+  $$('#filterGrid [data-fk]').forEach(el=>el.addEventListener('input',()=>{
+    const k=el.dataset.fk,f=F[k];
+    if(f.type==='bool'||f.type==='select'||f.type==='text'||f.type==='textarea'){ filters[k]=el.value; }
+    else if(f.type==='date'){ filters[k]=filters[k]||{from:'',to:''}; filters[k][el.dataset.part]= el.value.trim()===''?'':parseDateDMY(el.value); }
+    else if(f.type==='money'){ filters[k]=filters[k]||{min:'',max:''}; filters[k][el.dataset.part]=parseNum(el.value); }
+    renderBody();
+  }));
+}
+function resetFilters(){ filters={}; qtext=''; $('#qsearch').value=''; $$('#filterGrid [data-fk]').forEach(el=>el.value=''); renderBody(); }
+
+/* ---------- record modal ---------- */
+function blankRec(){const r={id:uid(),attachments:[],closedAt:''};FIELDS.forEach(f=>r[f.key]='');r.status='open';return r;}
+const SEC_CTRL={'ביטוח והשתתפות עצמית':'insuranceActivated','צד ג׳':'releaseLetterReceived','חיוב לקוח':'shouldChargeCustomer','שעבוד':'isPledged','ירידת ערך':'hasDepreciation'};
+const SEC_TOPROW={'ביטוח והשתתפות עצמית':['claimAmount'],'צד ג׳':['settlementAmount','thirdPartyName','thirdPartyId']};
+const SEC_TOPROW_HIDES=new Set(['צד ג׳','ביטוח והשתתפות עצמית']);
+const FIELD_DEPS={intentLetterReceived:'intentLetterRequired'};
+function fieldInput(f,r){
+  const v=r[f.key];
+  if(f.type==='select')return `<select data-k="${f.key}">${f.req?'':'<option value="">—</option>'}${f.options.map(o=>`<option value="${o.v}"${v===o.v?' selected':''}>${o.l}</option>`).join('')}</select>`;
+  if(f.type==='bool')return `<select data-k="${f.key}"><option value="">—</option><option value="1"${v===true?' selected':''}>${f.tl}</option><option value="0"${v===false&&v!==''?' selected':''}>${f.fl}</option></select>`;
+  if(f.type==='textarea')return `<textarea data-k="${f.key}">${esc(v)}</textarea>`;
+  if(f.type==='money')return `<input type="text" inputmode="numeric" data-k="${f.key}" data-money="1" value="${v===''||v==null?'':fmtNum(v)}">`;
+  if(f.type==='date')return `<input type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" data-k="${f.key}" data-date="1" value="${fmtDateDMY(v)}">`;
+  return `<input type="text" data-k="${f.key}" value="${esc(v)}">`;
+}
+function renderRecordForm(r){
+  const fieldDiv=f=>`<div class="field${f.full?' full':''}"><label>${f.label}${f.req?' <span class="req">*</span>':''}</label>${fieldInput(f,r)}</div>`;
+  let html='';
+  for(const sec of SECTIONS){
+    const fsec=FIELDS.filter(f=>f.sec===sec);
+    const ctrl=SEC_CTRL[sec];
+    html+=`<div class="sec"><div class="sec-t">${sec}</div>`;
+    if(ctrl){
+      const cf=fsec.find(f=>f.key===ctrl);
+      const topExtra=(SEC_TOPROW[sec]||[]).map(k=>fsec.find(f=>f.key===k)).filter(Boolean);
+      const topKeys=new Set([ctrl,...topExtra.map(f=>f.key)]);
+      const extraHtml=topExtra.map(f=>{
+        const h=fieldDiv(f);
+        return SEC_TOPROW_HIDES.has(sec)?h.replace('<div class="field','<div data-depof="'+ctrl+'" class="field'):h;
+      }).join('');
+      html+=`<div class="grid2">${fieldDiv(cf)}${extraHtml}</div>`;
+      html+=`<div class="dep-group" data-ctrl="${ctrl}"><div class="grid2">${fsec.filter(f=>!topKeys.has(f.key)).map(fieldDiv).join('')}</div></div>`;
+    }else{
+      html+=`<div class="grid2">${fsec.map(fieldDiv).join('')}</div>`;
+    }
+    html+='</div>';
+  }
+  // attachments section
+  html+=`<div class="sec"><div class="sec-t">📎 קבצים מצורפים</div>
+    <div class="att-drop" id="attDrop">➕ לחץ לצירוף קובץ (נשמר בתיקייה לפי מספר רכב)</div>
+    <input type="file" id="attInput" multiple style="display:none">
+    <div class="att-list" id="attList"></div></div>`;
+  if(editing&&editing.updatedAt){
+    html+=`<div style="font-size:11.5px;color:var(--muted);text-align:left">עודכן לאחרונה: ${dstr(editing.updatedAt)} ${new Date(editing.updatedAt).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})} · ${esc(editing.updatedBy||'')}</div>`;
+  }
+  $('#recBody').innerHTML=html;
+  $$('#recBody [data-money]').forEach(el=>el.addEventListener('input',onMoneyInput));
+  $$('#recBody [data-date]').forEach(el=>el.addEventListener('input',onDateInput));
+  function applyDeps(){Object.values(SEC_CTRL).forEach(ctrl=>{const sel=$('#recBody [data-k="'+ctrl+'"]');const grp=$('#recBody .dep-group[data-ctrl="'+ctrl+'"]');const hide=!!sel&&sel.value==='0';if(sel&&grp)grp.style.display=hide?'none':'';$$('#recBody [data-depof="'+ctrl+'"]').forEach(el=>el.style.display=hide?'none':'');});
+    Object.entries(FIELD_DEPS).forEach(([k,c])=>{const s=$('#recBody [data-k="'+c+'"]'),el=$('#recBody [data-k="'+k+'"]');if(s&&el)el.closest('.field').style.display=(s.value==='0')?'none':'';});}
+  [...Object.values(SEC_CTRL),...Object.values(FIELD_DEPS)].forEach(ctrl=>{const sel=$('#recBody [data-k="'+ctrl+'"]');if(sel)sel.addEventListener('change',applyDeps);});
+  applyDeps();
+  renderAttList();
+  $('#attDrop').addEventListener('click',()=>$('#attInput').click());
+  $('#attInput').addEventListener('change',async e=>{
+    const veh=$('#recBody [data-k="vehicleNumber"]').value.trim();
+    if(!veh){toast('הזן מספר רכב לפני צירוף קובץ (נדרש לשם התיקייה)','warn');$('#attInput').value='';return;}
+    if(!dirHandle){toast('חבר תיקיית מאגר בהגדרות כדי לצרף קבצים','err');return;}
+    for(const file of e.target.files){
+      try{ const att=await writeAttachment(file,veh); editing.attachments.push(att); toast('צורף: '+file.name,'ok'); }
+      catch(err){ toast('שגיאה בצירוף '+file.name+': '+err.message,'err'); }
+    }
+    $('#attInput').value=''; renderAttList();
+  });
+}
+function renderAttList(){
+  const list=editing.attachments||[];
+  $('#attList').innerHTML=list.length?list.map((a,i)=>`<div class="att-row"><span>📄</span><span class="nm" title="${esc(a.path)}">${esc(a.name)}</span><span class="sz">${a.size?Math.round(a.size/1024)+' KB':''}</span><button class="btn btn-line btn-sm" data-open="${i}">פתח</button><button class="btn btn-danger btn-sm" data-rm="${i}">הסר</button></div>`).join(''):'<div style="font-size:12px;color:var(--muted)">אין קבצים מצורפים</div>';
+  $$('#attList [data-open]').forEach(b=>b.addEventListener('click',()=>openAttachment(list[+b.dataset.open].path)));
+  $$('#attList [data-rm]').forEach(b=>b.addEventListener('click',()=>{editing.attachments.splice(+b.dataset.rm,1);renderAttList();}));
+}
+/* ---------- view (read-only) mode ---------- */
+function fieldViewValue(f,r){
+  const v=r[f.key];
+  if(f.type==='bool'){
+    if(v==null||v==='')return '<span class="chip c-mut">—</span>';
+    let cls='c-mut';
+    if(f.key==='deductiblePaid')cls=v?'c-ok':'c-bad';
+    else if(['insuranceActivated','releaseLetterReceived','settlementPaid','customerCharged','intentLetterReceived','depreciationReceived'].includes(f.key))cls=v?'c-ok':'c-mut';
+    else if(['isPledged','hasDepreciation','intentLetterRequired'].includes(f.key))cls=v?'c-warn':'c-mut';
+    return `<span class="chip ${cls}">${v?f.tl:f.fl}</span>`;
+  }
+  if(f.type==='select'){
+    const o=f.options.find(o=>o.v===v); if(!o)return '<span class="chip c-mut">—</span>';
+    const cls=f.key==='status'?(v==='closed'?'c-ok':'c-warn'):'c-mut';
+    return `<span class="chip ${cls}">${o.l}</span>`;
+  }
+  if(f.type==='money')return (v===''||v==null)?'<span class="vmut">—</span>':money(v);
+  if(f.type==='date')return v?dstr(v):'<span class="vmut">—</span>';
+  return v?esc(v):'<span class="vmut">—</span>';
+}
+function renderViewBody(r){
+  const statusOpt=F.status.options.find(o=>o.v===r.status);
+  let html=`<div class="view-status-row"><span class="chip lg ${r.status==='closed'?'c-ok':'c-warn'}">${statusOpt?statusOpt.l:''}</span></div>`;
+  for(const sec of SECTIONS){
+    if(sec==='סטטוס')continue;
+    const fsec=FIELDS.filter(f=>f.sec===sec);
+    if(sec==='הערות'){
+      html+=`<div class="sec"><div class="sec-t">${sec}</div>`;
+      html+=fsec.map(f=>{
+        const v=r[f.key];
+        const body=v?`<div class="notes-block">${esc(v).replace(/\n/g,'<br>')}</div>`:'<div class="vmut">אין תוכן</div>';
+        return `<div class="view-item" style="margin-bottom:10px"><div class="vl">${f.label}</div>${body}</div>`;
+      }).join('');
+      html+='</div>';
+      continue;
+    }
+    html+=`<div class="sec"><div class="sec-t">${sec}</div><div class="view-grid">`;
+    html+=fsec.map(f=>`<div class="view-item"><div class="vl">${f.label}</div><div class="vv">${fieldViewValue(f,r)}</div></div>`).join('');
+    html+='</div></div>';
+  }
+  const atts=r.attachments||[];
+  html+=`<div class="sec"><div class="sec-t">📎 קבצים מצורפים (${atts.length})</div>`;
+  html+= atts.length ? `<div class="att-list">${atts.map((a,i)=>`<div class="att-row"><span>📄</span><span class="nm" title="${esc(a.path)}">${esc(a.name)}</span><span class="sz">${a.size?Math.round(a.size/1024)+' KB':''}</span><button class="btn btn-line btn-sm" data-vopen="${i}">פתח</button></div>`).join('')}</div>` : '<div class="vmut">אין קבצים מצורפים</div>';
+  html+='</div>';
+  if(r.createdAt||r.updatedAt){
+    html+='<div class="view-meta">';
+    if(r.createdAt)html+=`נוצר: ${dstr(r.createdAt)} · ${esc(r.createdBy||'')}<br>`;
+    if(r.updatedAt)html+=`עודכן לאחרונה: ${dstr(r.updatedAt)} · ${esc(r.updatedBy||'')}`;
+    html+='</div>';
+  }
+  $('#viewBody').innerHTML=html;
+  $$('#viewBody [data-vopen]').forEach(b=>b.addEventListener('click',()=>openAttachment(atts[+b.dataset.vopen].path)));
+}
+function openView(id){
+  const r=records.find(x=>x.id===id); if(!r)return;
+  viewingId=id;
+  $('#viewTitle').textContent='תביעה · '+(r.claimNumber||'')+(r.vehicleNumber?(' · רכב '+r.vehicleNumber):'');
+  renderViewBody(r);
+  openOv('#ovView');
+}
+function openRecord(id){
+  const r=records.find(x=>x.id===id); if(!r)return;
+  editing=JSON.parse(JSON.stringify(r)); editing._loadedUpdatedAt=r.updatedAt||''; editing._loadedStatus=r.status; editing.attachments=editing.attachments||[];
+  $('#recTitle').textContent='עריכת תביעה · '+(r.claimNumber||'')+(r.vehicleNumber?(' · רכב '+r.vehicleNumber):'');
+  $('#btnDelete').style.display='';
+  renderRecordForm(editing); openOv('#ovRec');
+}
+function newRecord(){ editing=blankRec(); editing._loadedUpdatedAt=''; editing._loadedStatus=editing.status; $('#recTitle').textContent='תאונה חדשה'; $('#btnDelete').style.display='none'; renderRecordForm(editing); openOv('#ovRec'); }
+function collectForm(){
+  const badDates=[];
+  for(const f of FIELDS){
+    const el=$('#recBody [data-k="'+f.key+'"]'); if(!el)continue;
+    if(f.type==='bool')editing[f.key]= el.value===''?'' : el.value==='1';
+    else if(f.type==='money')editing[f.key]= parseNum(el.value);
+    else if(f.type==='date'){
+      const raw=el.value.trim();
+      if(raw===''){ editing[f.key]=''; }
+      else{ const iso=parseDateDMY(raw); if(!iso)badDates.push(f.label); editing[f.key]=iso; }
+    }
+    else editing[f.key]=el.value.trim();
+  }
+  return badDates;
+}
+async function saveRecord(){
+  const badDates=collectForm();
+  if(badDates.length){toast('תאריך לא תקין בשדה: '+badDates.join(', ')+' — יש להזין בפורמט DD/MM/YYYY','err');return;}
+  if(!editing.vehicleNumber){toast('חובה להזין מספר רכב','err');return;}
+  if(!dirHandle){toast('לא חוברה תיקיית מאגר. פתח הגדרות ובחר תיקייה.','err');openOv('#ovSet');return;}
+  const statusChanged = editing._loadedStatus && editing._loadedStatus!==editing.status;
+  if(editing.status==='closed' && !editing.closedAt) editing.closedAt=now();
+  else if(editing.status==='open') editing.closedAt='';
+  $('#btnSave').disabled=true;
+  try{
+    await saveRecordToDisk(editing,false);
+    if(statusChanged){
+      const otherLabel=editing.status==='closed'?'תביעות סגורות':'תביעות בטיפול';
+      toast('נשמר בהצלחה — התביעה הועברה למסך «'+otherLabel+'»','ok');
+    }else{
+      toast('נשמר בהצלחה','ok');
+    }
+    closeOv('#ovRec');
+  }catch(e){
+    if(e.message==='CONFLICT'){ toast('הרשומה עודכנה ע״י משתמש אחר בינתיים. טוען מחדש — פתח שוב ובצע את השינוי.','err'); await loadData(true); closeOv('#ovRec'); }
+    else toast('שגיאה בשמירה: '+e.message,'err');
+  }finally{ $('#btnSave').disabled=false; }
+}
+async function deleteRecord(){
+  if(!editing||!confirm('למחוק את התביעה '+(editing.claimNumber||'')+'? פעולה זו אינה הפיכה.'))return;
+  try{ await saveRecordToDisk({id:editing.id},true); toast('התביעה נמחקה','ok'); closeOv('#ovRec'); }
+  catch(e){ toast('שגיאה במחיקה: '+e.message,'err'); }
+}
+
+/* ---------- overlays ---------- */
+function openOv(sel){$(sel).classList.add('open');}
+function closeOv(sel){$(sel).classList.remove('open'); if(sel==='#ovRec')editing=null; if(sel==='#ovView')viewingId=null;}
+$$('[data-close]').forEach(b=>b.addEventListener('click',e=>closeOv('#'+e.target.closest('.overlay').id)));
+$$('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeOv('#'+o.id);}));
+
+/* ---------- excel export ---------- */
+function exportExcel(list,labelOverride){
+  list=list||applyFilters();
+  if(!list.length){toast('אין נתונים לייצוא','warn');return;}
+  const headers=FIELDS.map(f=>f.label).concat(['קבצים מצורפים','עודכן ע״י','עודכן בתאריך']);
+  const rows=list.map(r=>{
+    const row=FIELDS.map(f=>{
+      const v=r[f.key];
+      if(f.type==='bool')return v===''||v==null?'':(v?f.tl:f.fl);
+      if(f.type==='select'){const o=f.options.find(o=>o.v===v);return o?o.l:'';}
+      if(f.type==='money')return v===''||v==null?'':+v;
+      if(f.type==='date')return dstr(v);
+      return v==null?'':v;
+    });
+    row.push((r.attachments||[]).map(a=>a.name).join(' | '));
+    row.push(r.updatedBy||''); row.push(dstr(r.updatedAt));
+    return row;
+  });
+  const dt=new Date().toLocaleDateString('he-IL').replace(/\./g,'-');
+  const viewLabel=labelOverride||(currentView==='open'?'בטיפול':'סגורות');
+  if(typeof XLSX!=='undefined'){
+    const aoa=[headers,...rows];
+    const ws=XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols']=headers.map((h,i)=>({wch: i<FIELDS.length && FIELDS[i].type==='textarea'?40:Math.max(12,h.length+2)}));
+    if(!ws['!views'])ws['!views']=[{RTL:true}];
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'תביעות');
+    XLSX.writeFile(wb,'תביעות ביטוח - '+viewLabel+' '+dt+'.xlsx');
+  }else{
+    // offline fallback: CSV with UTF-8 BOM
+    const csv=[headers,...rows].map(r=>r.map(c=>{const s=String(c==null?'':c);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
+    const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='תביעות ביטוח - '+viewLabel+' '+dt+'.csv';a.click();
+  }
+  toast('יוצא '+list.length+' תביעות','ok');
+}
+
+/* ---------- settings ---------- */
+function openSettings(){ $('#setUser').value=settings.user; $('#setPoll').value=String(settings.poll); $('#setFolderName').textContent='ענן (Supabase)'; openOv('#ovSet'); }
+function saveSettings(){
+  settings.user=$('#setUser').value.trim(); settings.poll=+$('#setPoll').value;
+  localStorage.setItem('claims_user',settings.user); localStorage.setItem('claims_poll',settings.poll);
+  startPoll(); toast('ההגדרות נשמרו','ok'); closeOv('#ovSet');
+}
+
+/* ---------- banner ---------- */
+function renderBanner(){
+  $('#banner').innerHTML='';
+}
+
+/* ---------- init ---------- */
+async function init(){
+  buildFilters(); renderHead(); renderAll(); renderBanner();
+  if(!settings.user){ /* prompt later */ }
+  // wire toolbar
+  $('#btnNew').addEventListener('click',()=>{ if(!settings.user){openSettings();toast('הגדר שם משתמש לפני יצירת תביעה','warn');return;} newRecord(); });
+  $('#btnExport').addEventListener('click',exportExcel);
+  $('#btnRefresh').addEventListener('click',()=>loadData());
+  $('#btnSettings').addEventListener('click',openSettings);
+  $('#btnAdv').addEventListener('click',()=>$('#advPanel').classList.toggle('open'));
+  $('#btnReset').addEventListener('click',resetFilters);
+  $('#qsearch').addEventListener('input',e=>{qtext=e.target.value;renderBody();});
+  $('#btnSave').addEventListener('click',saveRecord);
+  $('#btnDelete').addEventListener('click',deleteRecord);
+  $('#btnSaveSet').addEventListener('click',saveSettings);
+  $$('.vtab').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
+  $('#btnViewEdit').addEventListener('click',()=>{ const id=viewingId; closeOv('#ovView'); if(id)openRecord(id); });
+  $('#btnViewPrint').addEventListener('click',()=>window.print());
+  $('#btnViewExport').addEventListener('click',()=>{
+    const r=records.find(x=>x.id===viewingId); if(!r)return;
+    exportExcel([r],'תביעה - '+(r.claimNumber||r.vehicleNumber||''));
+  });
+  // חיבור לענן
+  try{ if(await window.authReady){ dirHandle=CLOUD; renderBanner(); await loadData(true); startPoll(); } }catch(e){ setConn('off','שגיאת חיבור'); }
+}
+async function reconnect(){ if(await window.authReady){ dirHandle=CLOUD; renderBanner(); await loadData(); startPoll(); } }
+async function pickFolder(){ await reconnect(); }
+window.pickFolder=pickFolder; window.reconnect=reconnect;
+init();
+</script>
+</body>
+</html>
