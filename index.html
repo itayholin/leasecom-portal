@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<title>פורטל מערכות · מרכז בקרה</title>
+<style>
+:root{
+  --bg:#0d1117; --bg2:#0a0e14; --side:#131a23; --panel:#161d27; --panel2:#1b2530;
+  --line:#26313d; --line2:#2f3c4a;
+  --ink:#e6edf3; --ink2:#c4d0dc; --muted:#8b98a5; --faint:#5b6672;
+  --accent:#3b9dff; --accent2:#37d3c3; --accent-d:#2b7fd6;
+  --accent-grad:linear-gradient(120deg,#3b9dff,#37d3c3);
+  --ok:#3fb950; --warn:#d29922; --bad:#f0574d;
+  --shadow:0 2px 6px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.30);
+  --side-w:270px; --tab-h:46px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:"Segoe UI",Rubik,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select{font-family:inherit;font-size:14px}
+.ic{width:1em;height:1em;display:inline-block;vertical-align:-0.14em;flex:0 0 auto}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2b3947;border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#37485a}
+::-webkit-scrollbar-track{background:transparent}
+
+.app{display:flex;height:100vh;width:100vw}
+
+/* ============ SIDEBAR ============ */
+.sidebar{width:var(--side-w);flex:0 0 var(--side-w);background:linear-gradient(180deg,var(--side),var(--bg2));border-inline-start:1px solid var(--line);display:flex;flex-direction:column;transition:width .22s ease,flex-basis .22s ease;overflow:hidden}
+body.collapsed .sidebar{width:66px;flex-basis:66px}
+.side-head{padding:16px 16px 12px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line)}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--accent-grad);display:grid;place-items:center;color:#04121f;font-size:20px;flex:0 0 auto;box-shadow:0 4px 12px rgba(59,157,255,.35)}
+.side-head-txt{line-height:1.2;overflow:hidden}
+.side-head-txt b{font-size:15.5px;display:block;white-space:nowrap}
+.side-head-txt span{font-size:11px;color:var(--muted);white-space:nowrap}
+.collapse-btn{margin-inline-start:auto;width:30px;height:30px;border-radius:8px;color:var(--muted);display:grid;place-items:center;transition:.15s;flex:0 0 auto;font-size:15px}
+.collapse-btn:hover{background:var(--panel2);color:var(--ink)}
+body.collapsed .side-head{flex-direction:column;gap:10px;padding:14px 8px}
+body.collapsed .side-head-txt{display:none}
+body.collapsed .collapse-btn{margin:0}
+
+.search-wrap{padding:12px 14px 6px;position:relative}
+.search-wrap input{width:100%;padding:9px 34px 9px 12px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:13px;transition:.15s}
+.search-wrap input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,157,255,.15)}
+.search-wrap .mag{position:absolute;inset-inline-start:24px;top:calc(50% + 3px);transform:translateY(-50%);color:var(--faint);font-size:13px;pointer-events:none}
+.manage-wrap{padding:2px 14px 8px}
+.manage-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;border:1px dashed var(--line2);border-radius:9px;color:var(--muted);font-size:12.5px;transition:.15s}
+.manage-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(59,157,255,.06)}
+body.collapsed .search-wrap,body.collapsed .manage-wrap{display:none}
+
+.nav{flex:1;overflow-y:auto;padding:4px 10px 16px}
+.cat{margin-bottom:4px}
+.cat-head{display:flex;align-items:center;gap:8px;padding:9px 10px;color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.4px;cursor:pointer;border-radius:8px;user-select:none;text-transform:uppercase}
+.cat-head:hover{color:var(--ink2)}
+.cat-head .chev{font-size:11px;transition:transform .18s;color:var(--faint);display:grid;place-items:center}
+.cat.closed .chev{transform:rotate(-90deg)}
+.cat-head .cat-count{margin-inline-start:auto;background:var(--panel2);color:var(--muted);border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:600}
+.cat-list{overflow:hidden;transition:max-height .2s ease}
+.cat.closed .cat-list{max-height:0!important}
+.nav-item{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;cursor:pointer;color:var(--ink2);transition:.13s;position:relative;margin:1px 0}
+.nav-item:hover{background:var(--panel);color:var(--ink)}
+.nav-item.active{background:var(--panel2);color:#fff}
+.nav-item.active::before{content:"";position:absolute;inset-inline-end:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--accent-grad)}
+.nav-item .ic{font-size:18px;color:var(--accent)}
+.nav-item.active .ic{color:var(--accent2)}
+.nav-item .item-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.nav-item .odot{margin-inline-start:auto;width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto;opacity:0;transition:.15s}
+.nav-item.open .odot{opacity:1}
+body.collapsed .cat-head{justify-content:center;padding:6px}
+body.collapsed .cat-name,body.collapsed .cat-count,body.collapsed .chev{display:none}
+body.collapsed .cat-list{max-height:none!important}
+body.collapsed .nav-item{justify-content:center;padding:10px 0}
+body.collapsed .item-name,body.collapsed .odot{display:none}
+.no-res{padding:24px 10px;text-align:center;color:var(--faint);font-size:12.5px}
+.no-res .ic{font-size:22px;opacity:.5;display:block;margin:0 auto 8px}
+
+/* ============ MAIN ============ */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+.tabbar{height:var(--tab-h);flex:0 0 var(--tab-h);display:flex;align-items:stretch;background:var(--bg2);border-bottom:1px solid var(--line);padding-inline:6px}
+.tabs{display:flex;align-items:stretch;gap:4px;overflow-x:auto;overflow-y:hidden;flex:1;padding:6px 2px}
+.tabs::-webkit-scrollbar{height:0}
+.tab{display:flex;align-items:center;gap:9px;padding:0 10px 0 8px;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:var(--ink2);cursor:pointer;white-space:nowrap;transition:.13s;max-width:230px;position:relative;font-size:13px}
+.tab:hover{background:var(--panel2)}
+.tab.active{background:var(--panel2);color:#fff;border-color:var(--line2)}
+.tab.active::after{content:"";position:absolute;top:-1px;inset-inline:10px;height:2px;border-radius:2px;background:var(--accent-grad)}
+.tab .ic.ti{font-size:15px;color:var(--accent)}
+.tab.active .ic.ti{color:var(--accent2)}
+.tab .tname{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.tab .tx{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--faint);font-size:13px;transition:.12s}
+.tab .tx:hover{background:var(--bad);color:#fff}
+.tools{display:flex;align-items:center;gap:5px;padding-inline-start:8px;margin-inline-start:6px;border-inline-start:1px solid var(--line)}
+.tool-btn{width:34px;height:34px;border-radius:9px;color:var(--muted);display:grid;place-items:center;transition:.13s;font-size:16px}
+.tool-btn:hover{background:var(--panel2);color:var(--ink)}
+.tool-btn:disabled{opacity:.35;cursor:default}
+.tool-btn:disabled:hover{background:none;color:var(--muted)}
+
+.viewport{flex:1;position:relative;background:var(--bg);overflow:hidden}
+.viewport iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+
+/* ============ DASHBOARD (home) ============ */
+.dash{position:absolute;inset:0;overflow-y:auto;padding:36px 40px 50px}
+.dash-hero{margin-bottom:30px}
+.dash-hero h1{font-size:27px;margin:0 0 6px;font-weight:800;letter-spacing:.2px}
+.dash-hero h1 span{background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.dash-hero p{margin:0;color:var(--muted);font-size:14px}
+.dash-stats{display:flex;gap:14px;margin:22px 0 30px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 20px;min-width:130px}
+.stat .n{font-size:24px;font-weight:800;color:var(--accent2)}
+.stat .l{font-size:12px;color:var(--muted);margin-top:2px}
+.dash-cat{margin-bottom:26px}
+.dash-cat h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:0 0 13px;display:flex;align-items:center;gap:8px}
+.dash-cat h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:linear-gradient(160deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:18px;cursor:pointer;transition:.16s;position:relative;overflow:hidden}
+.card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow)}
+.card::before{content:"";position:absolute;top:0;inset-inline-start:0;right:0;height:3px;background:var(--accent-grad);opacity:0;transition:.16s}
+.card:hover::before{opacity:1}
+.card .cicon{width:46px;height:46px;border-radius:12px;background:rgba(59,157,255,.12);display:grid;place-items:center;font-size:22px;color:var(--accent);margin-bottom:13px}
+.card:hover .cicon{background:rgba(55,211,195,.15);color:var(--accent2)}
+.card .cname{font-size:15.5px;font-weight:700;margin-bottom:4px}
+.card .cmeta{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.card .go{position:absolute;bottom:16px;inset-inline-start:16px;color:var(--faint);font-size:13px;opacity:0;transition:.16s;display:flex;align-items:center;gap:6px}
+.card:hover .go{opacity:1;color:var(--accent2)}
+.dash-empty{text-align:center;color:var(--faint);padding:60px 0}
+.dash-empty .ic{font-size:44px;opacity:.5;margin-bottom:12px;display:block}
+
+.cfg-pill{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:9px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);white-space:nowrap;max-width:230px;overflow:hidden;cursor:default}
+.cfg-pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+.cfg-pill .txt{overflow:hidden;text-overflow:ellipsis}
+.cfg-pill.ok{color:var(--ink2)} .cfg-pill.ok .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.18)}
+.cfg-pill.warn{color:var(--warn)} .cfg-pill.warn .dot{background:var(--warn)}
+.cfg-pill.bad{color:var(--bad)} .cfg-pill.bad .dot{background:var(--bad)}
+.tool-btn.attn{color:var(--warn);animation:cfgpulse 1.6s ease-in-out infinite}
+@keyframes cfgpulse{50%{background:rgba(210,153,34,.22)}}
+@media (max-width:1150px){.cfg-pill .txt{display:none}.cfg-pill{padding:0 9px}}
+.tool-btn.on{background:rgba(59,157,255,.18);color:var(--accent2)}
+/* status dots */
+.nav-item .item-name{flex:1;min-width:0}
+.sdot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--faint);box-shadow:0 0 0 2px rgba(255,255,255,.03)}
+.sdot.ok{background:var(--ok)} .sdot.missing{background:var(--bad)} .sdot.unknown{background:var(--faint)}
+.nav-item .odot{margin-inline-start:6px}
+body.collapsed .sdot{display:none}
+/* spinner */
+.spinner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(13,17,23,.35);z-index:6;pointer-events:none}
+.spinner .sp{width:38px;height:38px;border:3px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* split divider (draggable) */
+.split-divider{position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);width:10px;z-index:8;display:none;cursor:col-resize}
+.split-divider::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%);background:var(--line2);transition:.12s}
+.split-divider:hover::after,.viewport.resizing .split-divider::after{width:4px;background:var(--accent)}
+.split-divider.hz{top:50%;bottom:auto;left:0;right:0;width:auto;height:10px;transform:translateY(-50%);cursor:row-resize}
+.split-divider.hz::after{left:0;right:0;top:50%;bottom:auto;width:auto;height:2px;transform:translateY(-50%)}
+.split-divider.hz:hover::after,.viewport.resizing .split-divider.hz::after{width:auto;height:4px}
+.viewport.resizing{cursor:col-resize;user-select:none}
+.viewport.resizing.hz{cursor:row-resize}
+.viewport.resizing iframe{pointer-events:none}
+/* iframe error overlay */
+.view-err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--bg);z-index:7}
+.ve-card{text-align:center;max-width:380px;padding:30px}
+.ve-ic{width:64px;height:64px;border-radius:16px;background:rgba(240,87,77,.12);color:var(--bad);display:grid;place-items:center;font-size:30px;margin:0 auto 16px}
+.ve-t{font-size:17px;font-weight:700;margin-bottom:7px}
+.ve-s{font-size:13px;color:var(--muted);margin-bottom:18px}
+.ve-act{display:flex;gap:9px;justify-content:center}
+.ext-card{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--bg);z-index:7}
+.ec-card{text-align:center;max-width:420px;padding:30px}
+.ec-ic{width:64px;height:64px;border-radius:16px;background:rgba(59,157,255,.12);color:var(--accent);display:grid;place-items:center;font-size:30px;margin:0 auto 16px}
+.ec-t{font-size:18px;font-weight:700;margin-bottom:7px}
+.ec-s{font-size:13px;color:var(--ink2);margin-bottom:18px;display:flex;align-items:center;justify-content:center;gap:7px}
+.ec-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+.ec-dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.18)}
+.ec-act{display:flex;gap:9px;justify-content:center;margin-bottom:16px}
+.ec-n{font-size:11.5px;color:var(--faint);line-height:1.6}
+.ext-mark{display:inline-grid;place-items:center;font-size:11px;color:var(--faint);margin-inline-start:5px;flex:0 0 auto}
+.ext-mark.open{color:var(--ok)}
+/* zen */
+body.zen .sidebar,body.zen .tabbar{display:none}
+.zen-exit{position:fixed;top:12px;inset-inline-start:12px;z-index:120;display:none;align-items:center;gap:7px;padding:8px 13px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;color:var(--ink);font-size:13px;box-shadow:var(--shadow)}
+.zen-exit:hover{background:var(--panel)}
+.zen-exit .ic{font-size:14px}
+/* tab context menu */
+.ctxmenu{position:fixed;z-index:130;display:none;background:var(--panel2);border:1px solid var(--line2);border-radius:11px;box-shadow:var(--shadow);padding:6px;min-width:210px}
+.ctx-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border-radius:8px;font-size:13px;color:var(--ink2);text-align:right}
+.ctx-item:hover{background:var(--panel);color:#fff}
+.ctx-item .ic{font-size:15px;color:var(--muted)}
+.ctx-sep{height:1px;background:var(--line);margin:5px 6px}
+.tab.split{outline:1px dashed var(--accent2);outline-offset:-2px}
+.tab.dragging{opacity:.5}
+.check-bar{display:flex;justify-content:flex-end;margin-bottom:10px}
+.cat-head[draggable="true"]{cursor:grab}
+.cat-head[draggable="true"]:active{cursor:grabbing}
+.nav-item[draggable="true"]:active{cursor:grabbing}
+.dash-cat h3{cursor:grab}
+.dash-cat h3 .drag-h{width:15px;height:15px;opacity:.45;color:var(--muted);vertical-align:-2px}
+.dash-cat h3:hover .drag-h{opacity:.9}
+.card[draggable="true"]:active{cursor:grabbing}
+.card.dragover,.nav-item.dragover{outline:2px dashed var(--accent);outline-offset:-2px}
+.folder-line{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;font-size:12.5px;margin-bottom:12px}
+.folder-line .ic{font-size:15px;color:var(--accent);flex:0 0 auto}
+.frm-act{flex-wrap:wrap}
+.hidden{display:none!important}
+
+/* ============ MODAL ============ */
+.overlay{position:fixed;inset:0;background:rgba(4,8,13,.66);backdrop-filter:blur(3px);z-index:80;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+.overlay.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:16px;box-shadow:var(--shadow);width:100%;max-width:640px;overflow:hidden;animation:pop .18s ease}
+@keyframes pop{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+.modal-h{padding:16px 20px;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line);background:var(--bg2)}
+.modal-h .mt{font-size:16px;font-weight:700;flex:1}
+.modal-h .x{width:32px;height:32px;border-radius:8px;color:var(--muted);display:grid;place-items:center;font-size:15px}
+.modal-h .x:hover{background:var(--panel2);color:var(--ink)}
+.modal-b{padding:18px 20px;max-height:calc(100vh - 200px);overflow:auto}
+.sys-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;margin-bottom:8px;background:var(--bg2)}
+.sys-row .sr-ic{width:36px;height:36px;border-radius:9px;background:rgba(59,157,255,.1);display:grid;place-items:center;color:var(--accent);font-size:18px;flex:0 0 auto}
+.sys-row .sr-info{flex:1;min-width:0}
+.sys-row .sr-name{font-weight:600;font-size:14px}
+.sys-row .sr-meta{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sys-row .sr-act{display:flex;gap:6px;flex:0 0 auto}
+.mini{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line);font-size:14px;transition:.13s}
+.mini:hover{background:var(--panel2);color:var(--ink)}
+.mini.del:hover{background:var(--bad);color:#fff;border-color:var(--bad)}
+.add-row{width:100%;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px;border:1px dashed var(--line2);border-radius:11px;color:var(--accent);font-size:14px;font-weight:600;margin-top:4px;transition:.15s}
+.add-row:hover{background:rgba(59,157,255,.07);border-color:var(--accent)}
+/* form */
+.frm{border:1px solid var(--line2);border-radius:12px;padding:16px;background:var(--bg2)}
+.frm-title{font-size:14px;font-weight:700;margin-bottom:14px;color:var(--accent2)}
+.frm-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld.full{grid-column:1/-1}
+.fld label{font-size:12px;color:var(--muted);font-weight:600}
+.fld input{padding:9px 11px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
+.fld input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,157,255,.15)}
+.fld input:disabled{opacity:.5}
+.icon-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:7px;max-height:150px;overflow-y:auto;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+.ip-btn{aspect-ratio:1;border-radius:9px;display:grid;place-items:center;color:var(--muted);border:1px solid transparent;font-size:19px;transition:.12s}
+.ip-btn:hover{background:var(--panel2);color:var(--ink)}
+.ip-btn.sel{background:rgba(59,157,255,.15);color:var(--accent2);border-color:var(--accent)}
+.frm-act{display:flex;gap:9px;margin-top:16px}
+.btn{padding:9px 16px;border-radius:9px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:.14s}
+.btn-primary{background:var(--accent-grad);color:#04121f}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-line{border:1px solid var(--line2);color:var(--ink2)}
+.btn-line:hover{background:var(--panel2)}
+.err{color:var(--bad);font-size:12px;margin-top:8px;min-height:0}
+
+/* toast */
+.toasts{position:fixed;bottom:18px;inset-inline-start:18px;z-index:100;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--panel2);border:1px solid var(--line2);color:var(--ink);padding:11px 15px;border-radius:10px;font-size:13px;box-shadow:var(--shadow);animation:sl .2s}
+@keyframes sl{from{transform:translateX(-14px);opacity:0}to{transform:none;opacity:1}}
+
+#authGate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);padding:16px}
+#authGate .ag-card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line2);border-radius:16px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#authGate h1{margin:0 0 4px;font-size:22px;color:var(--ink)}
+#authGate p.sub{margin:0 0 22px;font-size:13px;color:var(--muted)}
+#authGate label{display:block;font-size:12px;color:var(--ink2);margin:0 0 6px}
+#authGate input{width:100%;box-sizing:border-box;background:var(--bg2);border:1px solid var(--line2);border-radius:9px;color:var(--ink);padding:11px 12px;font-size:14px;margin-bottom:14px;font-family:inherit}
+#authGate input:focus{outline:none;border-color:var(--accent)}
+#authGate button{width:100%;border:0;border-radius:9px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;background:var(--accent-grad,var(--accent));color:#04121f;font-family:inherit}
+#authGate button:disabled{opacity:.6;cursor:default}
+#authGate .ag-err{min-height:18px;margin:0 0 12px;font-size:13px;color:var(--bad,#f0574d)}
+</style>
+</head>
+<body>
+<div id="authGate" dir="rtl"><form class="ag-card" id="authForm" autocomplete="on">
+  <h1>פורטל מערכות</h1><p class="sub">יש להתחבר כדי להמשיך</p>
+  <label for="agEmail">אימייל</label><input id="agEmail" type="email" autocomplete="username" required>
+  <label for="agPass">סיסמה</label><input id="agPass" type="password" autocomplete="current-password" required>
+  <div class="ag-err" id="agErr" role="alert"></div>
+  <button type="submit" id="agBtn">התחברות</button>
+</form></div>
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="side-head">
+      <div class="logo" id="logoBtn" data-icon="layer-group" style="cursor:pointer" title="מסך הבית"></div>
+      <div class="side-head-txt"><b>פורטל מערכות</b><span>מרכז בקרה</span></div>
+      <button class="collapse-btn" id="collapseBtn" title="מזעור / הרחבה"></button>
+    </div>
+    <div class="search-wrap"><span class="mag" data-icon="magnifying-glass"></span><input id="search" placeholder="חיפוש מערכת..."></div>
+    <div class="manage-wrap"><button class="manage-btn" id="btnManage"><span class="ic-slot" data-icon="window-maximize"></span> ניהול מערכות</button><button class="manage-btn" id="btnSettings" style="margin-top:6px"><span class="ic-slot" data-icon="gear"></span> הגדרות</button></div>
+    <nav class="nav" id="nav"></nav>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="tabbar">
+      <div class="tabs" id="tabs"></div>
+      <div class="tools">
+        <div class="cfg-pill" id="cfgStatus" title="קובץ הגדרות: לא מחובר"><span class="dot"></span><span class="txt" id="cfgTxt">לא מחובר</span></div>
+        <button class="tool-btn" id="btnCfgReconnect" title="חבר מחדש לקובץ ההגדרות" data-icon="link"></button>
+        <button class="tool-btn" id="btnLogout" title="התנתק" style="width:auto;padding:0 10px;font-size:12px">התנתק</button>
+        <button class="tool-btn" id="btnHome" title="מסך הבית של הפורטל (ממזער מערכות פתוחות)" data-icon="home"></button>
+        <button class="tool-btn" id="btnSplit" title="תצוגה מפוצלת — זה לצד זה" data-icon="split" disabled></button>
+        <button class="tool-btn" id="btnSplitH" title="תצוגה מפוצלת — זה מעל זה" data-icon="split-h" disabled></button>
+        <button class="tool-btn" id="btnZen" title="מסך מלא" data-icon="expand" disabled></button>
+        <button class="tool-btn" id="btnRefresh" title="רענן לשונית נוכחית" data-icon="rotate-right" disabled></button>
+        <button class="tool-btn" id="btnPopout" title="פתח בחלון חדש" data-icon="up-right-from-square" disabled></button>
+        <button class="tool-btn" id="btnCloseAll" title="סגור את כל הלשוניות" data-icon="close-all" disabled></button>
+      </div>
+    </div>
+    <div class="viewport" id="viewport">
+      <div class="dash" id="dash"></div>
+      <div class="split-divider" id="splitDivider"></div>
+      <div class="spinner" id="spinner"><div class="sp"></div></div>
+      <div class="ext-card" id="extCard"><div class="ec-card"><div class="ec-ic" id="ecIc"></div><div class="ec-t" id="ecName"></div><div class="ec-s" id="ecState"></div><div class="ec-act"><button class="btn btn-primary" id="ecOpen"></button><button class="btn btn-line" id="ecClose"></button></div><div class="ec-n">מערכת חיצונית: האתר שלה חוסם הטמעה בתוך דפים אחרים, ולכן היא נפתחת בחלון נפרד בלי שורת לשוניות. ההתחברות משותפת עם הדפדפן הרגיל שלך.</div></div></div>
+      <div class="view-err" id="viewErr"><div class="ve-card"><div class="ve-ic" id="veIc"></div><div class="ve-t">לא ניתן לטעון את המערכת</div><div class="ve-s">ייתכן שהקובץ הוזז, נמחק, או שהנתיב שגוי. בדוק את הנתיב בהגדרות המערכת.</div><div class="ve-act"><button class="btn btn-primary" id="veRetry"></button><button class="btn btn-line" id="vePop"></button></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- MANAGE MODAL -->
+<div class="overlay" id="ovManage"><div class="modal"><div class="modal-h"><span class="ic-slot" data-icon="gear" style="font-size:18px;color:var(--accent2)"></span><span class="mt">ניהול מערכות</span><button class="x" data-close data-icon="xmark"></button></div>
+  <div class="modal-b" id="manageBody"></div>
+</div></div>
+
+<!-- SETTINGS MODAL -->
+<div class="overlay" id="ovSettings"><div class="modal"><div class="modal-h"><span class="ic-slot" data-icon="gear" style="font-size:18px;color:var(--accent2)"></span><span class="mt">הגדרות</span><button class="x" data-close data-icon="xmark"></button></div>
+  <div class="modal-b" id="settingsBody"></div>
+</div></div>
+
+<button class="zen-exit" id="zenExit"></button>
+<div class="ctxmenu" id="ctxmenu"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* =========================================================================
+   פורטל מערכות — קובץ HTML יחיד, עצמאי לחלוטין (עובד גם ללא אינטרנט)
+   -------------------------------------------------------------------------
+   הוספה/עריכה/הסרה של מערכות:
+   ▸ דרך הכפתור "ניהול מערכות" בסרגל הצד (ממשק גרפי) — מומלץ.
+   ▸ או עריכת המערך systems כאן למטה.
+   ▸ או פונקציות מהקונסול: addSystem({...}) · removeSystem('id') ·
+     renameSystem('id','שם') · editSystem('id',{...}) · resetSystems()
+   שינויים נשמרים אוטומטית (LocalStorage) ונשארים אחרי רענון.
+   ========================================================================= */
+const systems = [
+  {
+    "id": "sys_5a8vae",
+    "name": "תזרים מזומנים",
+    "category": "כללי",
+    "url": "system1.html",
+    "icon": "building"
+  },
+  {
+    "id": "sys_gq9la1",
+    "name": "מימון",
+    "category": "כללי",
+    "url": "system2.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_d7rrqi",
+    "name": "מלאי והכנסות",
+    "category": "כללי",
+    "url": "system3.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_2olt0f",
+    "name": "מעקב תביעות",
+    "category": "כללי",
+    "url": "system4.html",
+    "icon": "calendar"
+  },
+  {
+    "id": "sys_0bmsqe",
+    "name": "עריכת דוחות כספיים",
+    "category": "כללי",
+    "url": "system5.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_cpcfcq",
+    "name": "מערכת לניתוח הוצאות כרטיסי אשראי",
+    "category": "כללי",
+    "url": "system6.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_o1mpls",
+    "name": "מערכת שכר",
+    "category": "כללי",
+    "url": "system7.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_b9vuxo",
+    "name": "גיול חייבים",
+    "category": "כללי",
+    "url": "system8.html",
+    "icon": "window-maximize"
+  },
+  {
+    "id": "sys_fftdes",
+    "name": "מנדיי",
+    "category": "כללי",
+    "url": "https://leasecom-crm.monday.com/",
+    "icon": "window-maximize",
+    "external": true
+  },
+  {
+    "id": "sys_jaiuh8",
+    "name": "GOVIL",
+    "category": "כללי",
+    "url": "https://login.gov.il/nidp/saml2/sso?id=usernamePasswordSMSOtp&sid=0&option=credential&sid=0",
+    "icon": "window-maximize",
+    "external": true
+  }
+];
+
+/* ---------- inline SVG icons (self-contained, offline) ---------- */
+const ICONS={
+ 'layer-group':'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/>',
+ 'magnifying-glass':'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+ 'angles-right':'<path d="M7 5l7 7-7 7"/><path d="M13 5l7 7-7 7"/>',
+ 'angles-left':'<path d="M17 5l-7 7 7 7"/><path d="M11 5l-7 7 7 7"/>',
+ 'chevron-down':'<path d="M5 9l7 7 7-7"/>',
+ 'xmark':'<path d="M6 6l12 12M18 6L6 18"/>',
+ 'rotate-right':'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v5h-5"/>',
+ 'up-right-from-square':'<path d="M14 4h6v6"/><path d="M20 4l-8 8"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+ 'folder':'<path d="M4 7a1 1 0 0 1 1-1h4l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7z"/>',
+ 'arrow-left':'<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
+ 'window-maximize':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>',
+ 'chart-line':'<path d="M4 5v14h16"/><path d="M7 15l4-4 3 3 5-6"/>',
+ 'chart-bar':'<path d="M4 4v16h16"/><rect x="7" y="11" width="3" height="6"/><rect x="12" y="7" width="3" height="10"/><rect x="17" y="13" width="3" height="4"/>',
+ 'chart-pie':'<circle cx="12" cy="12" r="9"/><path d="M12 12V3"/><path d="M12 12l7.8 4.5"/>',
+ 'car':'<path d="M3 13l2-5.2A2 2 0 0 1 6.9 6.5h10.2a2 2 0 0 1 1.9 1.3L21 13v4H3v-4z"/><path d="M5 17v1.5M19 17v1.5M3 13h18"/><circle cx="7.5" cy="15" r="1.1"/><circle cx="16.5" cy="15" r="1.1"/>',
+ 'car-burst':'<path d="M3 14l2-5.2A2 2 0 0 1 6.9 7.5h7.1a2 2 0 0 1 1.9 1.3L18 14v4H3v-4z"/><path d="M5 18v1.5M16 18v1.5M3 14h15"/><circle cx="7" cy="16" r="1"/><circle cx="14" cy="16" r="1"/><path d="M18 3l1.1 2.4 2.4 1.1-2.4 1.1L18 10l-1.1-2.4L14.5 6.5l2.4-1.1L18 3z"/>',
+ 'mobile-screen':'<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+ 'file-invoice':'<path d="M14 3v4h4"/><path d="M14 3H6v18h12V7l-4-4z"/><path d="M9 8h2M9 12h6M9 16h6"/>',
+ 'receipt':'<path d="M6 3h12v18l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2L6 21V3z"/><path d="M9 8h6M9 12h6"/>',
+ 'list-check':'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1.2 1.2L7.5 5"/><path d="M4 12l1.2 1.2L7.5 11"/><path d="M4 18l1.2 1.2L7.5 17"/>',
+ 'table':'<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M4 15h16M12 5v14"/>',
+ 'database':'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.6 3.1 3 7 3s7-1.4 7-3V6"/><path d="M5 12c0 1.6 3.1 3 7 3s7-1.4 7-3"/>',
+ 'building':'<rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/>',
+ 'users':'<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.4a3 3 0 0 1 0 5.2"/><path d="M18.5 20a5.5 5.5 0 0 0-3-4.9"/>',
+ 'calendar':'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 9h16M8 3v4M16 3v4"/>',
+ 'coins':'<ellipse cx="9" cy="7" rx="5" ry="2.5"/><path d="M4 7v4c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V7"/><ellipse cx="15" cy="14" rx="5" ry="2.5"/><path d="M10 14.3v2.7c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-3"/>',
+ 'wallet':'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16.5 14h1.5"/>',
+ 'link':'<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',
+ 'shield':'<path d="M12 3l7 3v5c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6l7-3z"/>',
+ 'box':'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ 'truck':'<path d="M3 6h11v9H3zM14 9h3.5L21 12.5V15h-7z"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+ 'briefcase':'<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M9 7V5h6v2M3 12h18"/>',
+ 'home':'<path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/>',
+ 'star':'<path d="M12 4l2.3 4.7 5.2.8-3.8 3.7.9 5.1-4.6-2.4-4.6 2.4.9-5.1L4.5 9.5l5.2-.8L12 4z"/>',
+ 'gear':'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+ 'plus':'<path d="M12 5v14M5 12h14"/>',
+ 'trash':'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
+ 'pen':'<path d="M4 20l1-4L15 6l3 3L8 19l-4 1z"/><path d="M14 7l3 3"/>',
+ 'expand':'<path d="M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4M16 21h4a1 1 0 0 0 1-1v-4"/>',
+ 'split':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+ 'split-h':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/>',
+ 'warn':'<path d="M12 3.5L21 19H3L12 3.5z"/><path d="M12 10v4"/><path d="M12 17h.01"/>',
+ 'close-all':'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',
+ 'grip':'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>'
+};
+function icon(name,extra){ const key=String(name||'').replace(/^fa-/,''); const p=ICONS[key]||ICONS['window-maximize']; return '<svg class="ic '+(extra||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
+const PICK=['chart-line','chart-bar','chart-pie','car','car-burst','truck','mobile-screen','file-invoice','receipt','list-check','table','database','folder','building','users','calendar','coins','wallet','shield','box','briefcase','home','window-maximize','star','gear'];
+
+/* ---------- storage keys ---------- */
+const K_TABS='portal_tabs_v1', K_SYS='portal_systems_v1', K_CATS='portal_cats_v1', K_CATORDER='portal_catorder_v1';
+const BASE_SYSTEMS=JSON.parse(JSON.stringify(systems));
+
+/* ---------- state ---------- */
+let SYS=[], CATORDER=[], openTabs=[], activeId=null;
+let dragSysId=null, dragCat=null;
+const frames={};
+let closedCats=new Set(JSON.parse(localStorage.getItem(K_CATS)||'[]'));
+let editingId=null; // manage form target
+
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const byId=id=>SYS.find(s=>s.id===id);
+function toast(msg,ms){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.opacity=0;t.style.transition='.3s';setTimeout(()=>t.remove(),300);},ms||2600);}
+
+/* ---------- systems load/save ---------- */
+async function loadSystems(){
+  /* חיבור אוטומטי בכל טעינה: אם ההרשאה כבר קיימת — קוראים את הקובץ; אחרת (דורש לחיצה של המשתמש) — מצב needperm + חיבור בלחיצה הראשונה */
+  try{ const h=await idbGet('configHandle'); if(h){ configHandle=h; configName=h.name||'config.json';
+    if((await h.queryPermission({mode:'readwrite'}))==='granted'){ if(await readConfig()){ markSynced(); if(SYS.length){ initCatOrder(); return; } } else setCfg('error','קריאת הקובץ נכשלה'); }
+    else setCfg('needperm'); } }catch(e){ setCfg('error',e.message); }
+  try{const s=JSON.parse(localStorage.getItem(K_SYS));SYS=(Array.isArray(s)&&s.length)?s:JSON.parse(JSON.stringify(systems));}catch(e){SYS=JSON.parse(JSON.stringify(systems));}
+  try{const c=JSON.parse(localStorage.getItem(K_CATORDER)); if(Array.isArray(c))CATORDER=c;}catch(e){}
+  initCatOrder();
+}
+function deriveCats(sys){ const o=[]; (sys||SYS).forEach(s=>{const c=s.category||'כללי'; if(!o.includes(c))o.push(c);}); return o; }
+function initCatOrder(){ if(!Array.isArray(CATORDER)||!CATORDER.length)CATORDER=deriveCats(SYS); ensureCats(); }
+function ensureCats(){ const present=new Set(SYS.map(s=>s.category||'כללי')); CATORDER=CATORDER.filter(c=>present.has(c)); present.forEach(c=>{ if(!CATORDER.includes(c))CATORDER.push(c); }); }
+
+/* ---------- admin functions ---------- */
+async function addSystem(o){
+  if(!o||!o.id||!o.name||!o.url){console.warn('נדרש id, name, url');return false;}
+  if(byId(o.id)){console.warn('id כבר קיים');return false;}
+  const sys={id:o.id,name:o.name,category:o.category||'כללי',url:o.url,icon:o.icon||'window-maximize',...(typeof o.external==='boolean'?{external:o.external}:{})};
+  await commit(st=>{ st.systems=[...st.systems,sys]; if(!st.categoryOrder.includes(sys.category))st.categoryOrder.push(sys.category); });
+  renderSidebar();renderDashboard();return true;
+}
+async function removeSystem(id){ if(!byId(id))return; const nm=(byId(id)||{}).name; if(frames[id]||openTabs.includes(id))closeTab(id); await commit(st=>{ st.systems=st.systems.filter(s=>s.id!==id); }); renderSidebar();renderDashboard();toast('הוסרה: '+nm); }
+async function renameSystem(id,newName){ if(!byId(id))return; await commit(st=>{ st.systems=st.systems.map(s=>s.id===id?{...s,name:newName}:s); }); renderSidebar();renderTabs();renderDashboard(); }
+async function editSystem(id,patch){ if(!byId(id))return; await commit(st=>{ st.systems=st.systems.map(s=>s.id===id?{...s,...(patch||{})}:s); if(patch&&patch.category&&!st.categoryOrder.includes(patch.category))st.categoryOrder.push(patch.category); }); renderSidebar();renderTabs();renderDashboard(); }
+function resetSystems(){ localStorage.removeItem(K_SYS); localStorage.removeItem(K_CATORDER); SYS=JSON.parse(JSON.stringify(BASE_SYSTEMS)); CATORDER=deriveCats(SYS); ensureCats(); if(configHandle)writeConfig(); renderSidebar();renderDashboard();toast('שוחזר מהקוד'); }
+window.addSystem=addSystem;window.removeSystem=removeSystem;window.renameSystem=renameSystem;window.editSystem=editSystem;window.resetSystems=resetSystems;
+
+/* ---------- external config (JSON) + background : IndexedDB + File System Access ---------- */
+const FS_OK='showOpenFilePicker' in window;
+let configHandle=null, configName='', background=localStorage.getItem('portal_bg')||"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MTUiIGhlaWdodD0iMjMzIiB2aWV3Qm94PSItMS41IDMxNi42NzIgNjE1IDIzMyI+PHBhdGggZmlsbD0iIzRENTU1QSIgZD0iTTQzNi43MzkgNDIwLjQ3N2MyLjE1MS0xNC45OC01Ljc2Ny0zMi4xOTMtMTguODM0LTQzLjQ0OC0xOS42MzctMTYuOTMtNTQuOTQ1LTI0LjY0Ny04OS4wOTQtMy43OTYtMS43NTkgMS4wNzYtMy40NTIgMS4yMjktNC4yODQuNzM2LTEuMzEtLjc3NC0xLjEwOC0yLjY5Ny0uMS0zLjk0NCA3LjI1OC05LjAwMyAzNi45MzUtNDguOTEyIDc5LjMxMS00OC45MTIgMjguMTU3IDAgNTQuNjY0IDE5LjcyNyA2Mi4yNTIgNDguMDA4IDEuOTg5IDcuNDExIDIuOTE3IDEzLjYwNyAyLjk2NSAxOC45MjQgMCAwLTQuMDAyIDE4LjA1OS0yNC45MSAyOC45NjlhMTAyLjY4MiAxMDIuNjgyIDAgMCAxLTcuMzA2IDMuNDYzIi8+PHBhdGggZmlsbD0iI0Y1ODIxRiIgZD0iTTI4Ni4yNCAzNDIuOTk2YzEwLjAwMiA5LjAzNiA2My45ODIgNTYuNiA3MC40OTQgNjIuMzQyIDM1LjEzMyAzMC45ODMgNjcuMjgxIDIyLjEyMyA4Ny4zMDYgMTEuNjcyIDIwLjkwOC0xMC45MDYgMjQuOTItMjguOTcgMjQuOTEtMjguOTcuMDkxIDUuOTk2Ljk3NiA0Mi41NzItMzUuMTA4IDY2LjM3OC0yMy42MTUgMTUuNTkyLTY0LjY3NiAyNy43OTQtMTEwLjQ0Ny0xMS45NzItOS4xMzItNy45MzgtNjcuMzQ0LTU3Ljg3Ny03My44NTEtNjMuNjItMzUuMTM4LTMwLjk3OC02OS40MDUtMjAuMzkyLTg5LjU5Ni0yLjgwNy01LjkzNCA1LjE2OC0xMy41NTEgMTQuMDY2LTE2LjY2MyAyMS45OTkuMjA2LTMuNjgyLS41MjEtMjQuMjkzIDIwLjY0Ni00OS4zNzEgMTAuMTQxLTEyLjAxMSAyOS44NzgtMzAuNTg2IDYzLjEzNy0zMC41ODYgMTkuMzA1LjAwNSAzNi42NzUgNC41ODYgNTkuMTcyIDI0LjkzNSIvPjxwYXRoIGZpbGw9IiM0RDU1NUEiIGQ9Ik0xNDUuNzkgNDIzLjQwN2E2OS43NCA2OS43NCAwIDAgMS0yLjQ5MS0yNS40NDFjMy4xMzctNy45MDggMTAuNzI0LTE2Ljc5MiAxNi42NDgtMjEuOTQxYTcyLjI3NiA3Mi4yNzYgMCAwIDEgMTUuNTM5LTEwLjM4NWMtMy40NTcgMTUuNjY0IDQuNjA4IDMyLjg2NiAxOC4zODkgNDQuNzM4IDE5LjY1NSAxNi45MzEgNTMuNjg4IDI0LjY4NiA4Ny44MzEgMy44MzUgMS43Ni0xLjA3NiAzLjU0My0xLjM1OCA0LjI4NC0uNzM2IDEuMiAxLjAwOCAxLjE1NyAyLjU3Mi4xMSAzLjk0NC03LjAwNSA5LjIwNC0zNi4wNjUgNDkuMTY1LTc4LjQ1NiA0OS4xNjUtMjguMTUyIDAtNTMuNzU1LTE1LjAzMi02MS44NTQtNDMuMTc5bS0zNy44OTEgNzAuNDcxYy0uNzI3IDYuOTA0LTUuMTkyIDQ4Ljc2OS01LjU1NiA1MC44MzQtLjQwMiAyLjI1Mi0yLjM2MiAzLjI5LTQuMzY1IDMuMjlIODUuNDY1bDUuNzUyLTUwLjA4OWgtNy42NDZhMy4yOTggMy4yOTggMCAwIDEtMy4yNTEtMy43NzNjLjI1My0yLjIxNCAyLjQ3Mi00LjE2NCA0LjY4MS00LjE2NGgxOC41MThjMy41OTEuMDA1IDQuNjE5IDEuNTU0IDQuMzggMy45MDJtMTM3Ljk3MiAyNS4xMTZjMS45NS0xNS43NC05Ljc1OS0yOS4wMTMtMjguMS0yOS4wMTNIMjAwLjk5Yy00LjU1NyAwLTguOTg0IDEuMTc2LTkuNjMgNS44NTZsLTIuNTgyIDIyLjI0MmMwIC4xMzkuMTM5IDEuMzAxLjUyMSAxLjgyMi43ODQgMS4wNTIgMS41NjggMS40MzUgMi43MzUgMS40MzVoMTUuNDkxYzIuMDc5IDAgNC4xNjQtMS44MjcgNC40MTgtMy44OTcuMjY4LTIuNjA1LS43ODQtMy41MDktMi4yMTQtMy41MDloLTQuNDIzbDEuNjU5LTE2LjEzN2g5LjExM2M5LjM2NiAwIDE0LjQ0MyAxMC41NDIgMTMuMTM5IDIxLjU5Ny0xLjQzIDExLjA1OS05LjA5OSAyMS4wNzUtMTcuOTQ5IDIxLjA3NWgtMjEuNzNjLTIuMDkgMC00LjE2NCAxLjk1Ni00LjU1NyA0LjA0MS0uMTI5IDEuOTU1IDEuMTc2IDMuNTA0IDMuMTIyIDMuNTA0aDIyLjExM2MxNy44MzUtLjAwNCAzMy44MzMtMTMuMTQzIDM1LjY1NS0yOS4wMTZtLTY1Ljk2Ni0xMC42NjNjLTEuMTA5IDEwLjIxOC0yLjg1NCAyNy41NS0zLjk0NSAzNi4xMjMtLjI2MyAyLjU4Ni0xLjQ3OCAzLjU1Mi0zLjYxOSAzLjU1MkgxNTljLjc3NC02LjI0NCAyLjcwNi0yNS40OTggNC4wMTItMzQuNzM1IDEuNTU5LTExLjU4LTMuOTAxLTE1LjM1My0xMy4yNzctMTUuMzUzaC0xMC4wNmwtNS41NTIgNTAuMDg4aC0xNi4zNTZsNS44MTQtNTAuMDg4SDExOC45Yy0xLjk1IDAtMy4zOC0xLjk1MS0zLjExNy0zLjkwMS4yNTktMi4yMTQgMi4zNDMtNC4wMzYgNC40MTgtNC4wMzZoMzguNTE4YzE5LjUxNy0uMDAxIDIyLjM2MSA3LjY3OSAyMS4xODYgMTguMzVtLTEwNC44NjQgMGMtMS4xNDcgMTAuNDc2LTIuOTU5IDI4LjM1OC0zLjk4NyAzNi42NTgtLjI4MiAyLjI4LTEuNzc4IDMuMDE3LTMuMjk5IDMuMDE3SDU0LjMwNmMuNzgzLTYuMjQ0IDIuNTgxLTI1LjQ5OCAzLjg4Mi0zNC43MzUgMS44MjEtMTIuNjIzLTUuMzQxLTE1LjM1My0xMy4yNjgtMTUuMzUzSDM0LjcyNmwtNS4yOTcgNDguNzkzYy0uMTMgMS4yOTUtLjUyMSAxLjI5NS0uOTE0IDEuMjk1SDMuMjhjLTEuODIxIDAtMy41MDQtMS45NS0zLjI1MS00LjAzLjI2My0xLjk1NSAyLjIxNC0zLjY0NCA0LjU1Ny0zLjY0NGg5LjEyN2w0Ljg4Mi00Mi40MTRoLTQuNTE4Yy0xLjk1MSAwLTMuMzg2LTEuOTUxLTMuMTE4LTMuOTAxLjI1NC0yLjIxNCAyLjM0My00LjAzNSA0LjU0Ny00LjAzNWgzOC4zODljMTkuNjQ1LS4wMDEgMjIuNDQyIDcuNjc4IDIxLjE0NiAxOC4zNDltMjIwLjYzNiAxNi4zNjZsMi44OTctMjYuNzc5aC03LjU0NWEzLjM3OSAzLjM3OSAwIDAgMS0zLjMzMi0zLjc3MmMuMjEtMi4yMTQgMi4zODEtNC4xNjUgNC41OS00LjE2NWgxOC45MDljMy40MjQgMCA0LjIzNiAxLjc1NSA0LjA4OSAzLjg5Ny0uMjI5IDMuMzctMi43NzggMjcuMDQzLTIuNzc4IDI3LjA0My0xLjM0OSAxNS4yMjgtOS45NzkgMjkuMDY0LTM1LjE3MSAyNy4xOS0xNC45NDEtMS4xLTI1LjY0Mi0xMi4wOTctMjQuNDE4LTI3LjE5bDEuMDg2LTkuODIxIDIuMTYxLTIxLjEyM3MzLjQyMy4wMDkgNS45MzggMGM2LjYzNiAwIDExLjM5OCAzLjUwNCAxMC43NzEgMTAuMjc0bC0yLjY5NiAyNC4wNDVjLS43MzYgOC4wNzEgNS4yNzggMTQuODM2IDEzLjQ2OSAxNC44MzYgNy40MTIuMDA1IDExLjI4NS03LjE1NyAxMi4wMy0xNC40MzVtMzE2LjA2OS00LjY2NmMxLjk1MS0xNS44NzQtNy40MTYtMzAuMDUtMzMuMDQ4LTMwLjA1aC0zMS43NDNjLTIuMDg0IDAtNC4yNzkgMS40OTYtNC41NTcgMy43MDUtLjMwMSAyLjQwNSAxLjA1NyA0LjIzMSAzLjI1MiA0LjIzMWg1LjA4MmwtNS44MzggNTAuMDg4aDE3LjIzMXM1LjQzMi01MC4wODggNS41NjUtNTAuMDg4aDExLjM2NWM4LjU5MiAwIDE3LjE3IDcuNDk3IDE1LjY1NCAyMS4zMzktMS41NjggMTMuMTM5LTIuNzE2IDIwLjMxMS0xNS40NjMgMjAuOTU2bC0yLjg2NC4yNjhjLTEuMyAwLTMuNzgyIDEuMzAxLTQuMDQgMy44OTZhMy4yMTMgMy4yMTMgMCAwIDAgMi44MjEgMy42MzlsMy4zOC4wMWMyNC4xOTYgMCAzMS4yNTctMTEuNDY1IDMzLjIwMy0yNy45OTRtLTg1LjUxNy0yMi4xMTNzLTQuOTY4IDQ1Ljg2MS01LjA5MiA0Ni42OGMtLjM2MyAyLjI1Mi0yLjEwNCAzLjQwOC00LjA5OCAzLjQwOGgtMTIuNzc1bDUuODMzLTUwLjA4OGgtNS44NTNjLTEuOTU1IDAtMy4zOS0xLjk1MS0zLjEyMi00LjA0LjI1NC0yLjA4IDIuMzM4LTMuODk2IDQuNDE4LTMuODk2aDI3LjQ1NGMxLjk2IDAgMy4zOSAxLjU1OSAzLjEyNyAzLjUxNC0uMjY4IDIuMDgtMi40NzcgNC40MjMtNC41NTcgNC40MjNoLTUuMzM1bS0zMC42ODYgMTAuNTQyYy0xLjAzMyAxMC4wODMtMi43NDUgMjcuMTA0LTQuMDg0IDM1LjYzNS0uNDI1IDIuNzY4LTIuMjc1IDMuOTA2LTQuNDEzIDMuOTA2aC0xMi44MzdjMi4zMjgtMTguODg3IDIuOTc5LTI0LjgzOSAzLjkyNS0zNC42MDcgMS4wODYtMTEuMDg4LTMuMTA3LTE1LjczNC0xMi44NjYtMTUuNzM0LTUuNzE4LS4xMzUtMTQuNTY4IDAtMTQuNTY4IDBhMy4wNTYgMy4wNTYgMCAwIDEtMy4wMTctMy41MTVjLjI0OC0yLjIxNCAyLjMxMy00LjE2NCA0LjM5NC00LjE2NGgyMS43M2MxOS41MTctLjAwMSAyMi44MjYgNy44MDcgMjEuNzM2IDE4LjQ3OW0tNTMuNDA3LS4xM2EyNDc0LjExNSAyNDc0LjExNSAwIDAgMS00LjM1NSAzNi4xMjNjLS4yNjggMi41ODYtMS40NzggMy41NTItMy42MTkgMy41NTJoLTEzLjc0NmMuNzctNi4yNDQgMy4xMTItMjUuNDk4IDQuNDE4LTM0LjczNSAxLjU1OS0xMS41OC0zLjkwMS0xNS4zNTMtMTMuMjY5LTE1LjM1M2gtMTAuMTkzbC01LjQyMiA1MC4wODhoLTE2LjUzbDUuNzM4LTUwLjA4OGgtNC40NDJjLTEuOTQ1IDAtMy4zOC0xLjk1MS0zLjExNy0zLjkwMS4yNjMtMi4yMTQgMi4zNDgtNC4wMzUgNC40MjgtNC4wMzVoMzguNTEzYzE5LjUxNy0uMDAxIDIyLjc3MyA3LjY3OCAyMS41OTYgMTguMzQ5bS03MS4xMjEtMTQuNDUzYy0uMzczIDMuMTg4LTIuMzk2IDIzLjc0My0yLjc3NyAyNi42MjctLjMxNSAyLjMzOC0yLjQxNSAzLjE0Ni00LjM5NSAzLjE0NmgtMTEuMTk3bDIuODg4LTI1LjczN2gtOC44NDZhMy4yOTQgMy4yOTQgMCAwIDEtMy4yNTYtMy43NzNjLjI1OS0yLjIxNCAyLjQ3Mi00LjE2NCA0LjY4MS00LjE2NGgxOC41NzVjMi45NjkuMDAzIDQuNTk5IDEuNjE1IDQuMzI3IDMuOTAxIi8+PC9zdmc+";
+/* Chrome/Edge חוסמים showOpenFilePicker/showDirectoryPicker/showSaveFilePicker (בורר קבצים/תיקייה) כשה-origin
+   "אטום" (opaque) — ואין JS workaround לאף אחד מהם. שני מקורות ל-opaque origin:
+   1) iframe שמקורו שונה מהמסמך העליון (הפורטל מוצג בתוך תצוגה/webview מוטמעת ולא בלשונית רגילה).
+   2) עמוד שנפתח כ-file:// — Chrome מעניק ל-file:// origin אטום כברירת מחדל (מטעמי בידוד אבטחה בין קבצים
+      מקומיים), גם כשהעמוד הוא top-level לגמרי ולא בתוך שום iframe. זו הסיבה שהתכונה נכשלת גם בשימוש רגיל
+      ב-file:///C:/...portal.html בלשונית רגילה. ב-שני המקרים Chrome זורק את אותה הודעה בדיוק:
+      "Cross-origin sub frames aren't allowed to show a file picker" — כי הבדיקה הפנימית ב-Chrome היא
+      "is this origin same-origin-with-top", ועבור origin אטום הבדיקה הזו נכשלת גם מול עצמו.
+   פעולות על handle שכבר קיים (getFile/createWritable/queryPermission) כן עובדות גם מ-file:// וגם מ-iframe כזה —
+   לכן זה פוגע רק כשצריך לבחור קובץ/תיקייה מחדש (ניתוק/חיבור ראשוני), ולא כשכבר מחוברים. */
+function crossOriginFramed(){
+  if(window.self===window.top)return false;
+  try{ void window.top.location.href; return false; }catch(e){ return true; }
+}
+function pickerBlockReason(){
+  if(location.protocol==='file:')return 'file';
+  if(crossOriginFramed())return 'frame';
+  return null;
+}
+function guardPicker(){
+  const reason=pickerBlockReason();
+  if(!reason)return true;
+  if(reason==='file')toast('לא ניתן לפתוח בורר קבצים: Chrome חוסם את זה בעמודי file:// (כולל בלשונית רגילה — זו מגבלת אבטחה על קבצים מקומיים, לא על iframe). פתרון: הרץ את start-portal.bat והשתמש בכתובת http://localhost:8080/... במקום לפתוח את הקובץ ישירות. לקריאה/כתיבה בקובץ שכבר מחובר זה לא נדרש.',14000);
+  else toast('לא ניתן לפתוח בורר קבצים: הפורטל מוצג כרגע בתוך מסגרת מוטמעת (iframe/תצוגה מקדימה) ולא בלשונית דפדפן רגילה — זו חסימת אבטחה של Chrome. פתח את כתובת הפורטל בלשונית רגילה, בצע את הפעולה שם, ואז אפשר לחזור לכאן — לקריאה/כתיבה בקובץ שכבר מחובר זה לא נדרש.',12000);
+  return false;
+}
+let configVersion=0, dragging=false, configPollTimer=null;
+let cfgState='none', cfgLastSync=0, cfgMsg=''; /* none | connected | needperm | error */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('portalApp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbSet(k,v){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+async function idbGet(k){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('kv','readonly');const rq=tx.objectStore('kv').get(k);rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error);});}
+async function idbDel(k){const db=await idb();return new Promise((res)=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').delete(k);tx.oncomplete=()=>res();});}
+async function ensurePerm(h,mode){ if(!h)return false; const o={mode:mode||'readwrite'}; try{ if((await h.queryPermission(o))==='granted')return true; if((await h.requestPermission(o))==='granted')return true; }catch(e){} return false; }
+
+/* ---------- ספריית אב (Root): הנתיב המלא/יחסי של מערכת מזוהה אוטומטית ----------
+   הפורטל יושב בתת-תיקייה ישירה של ספריית האב, לכן כל מערכת נגישה כ: ../<תיקיית מערכת>/<קובץ>.html
+   הבורר לא חושף נתיב, אבל rootHandle.resolve(fileHandle) מחזיר את הנתיב יחסית לספריית האב. */
+let rootHandle=null, rootName=''; /* rootName: שם ספריית האב, נשמר גם בקובץ ה-JSON כרמז (ה-handle עצמו נשמר בדפדפן ב-IndexedDB) */
+async function getRoot(){ if(!rootHandle){ try{ rootHandle=(await idbGet('rootHandle'))||null; }catch(e){} } return rootHandle; }
+function portalFolderName(){ const p=decodeURIComponent(location.pathname).split('/').filter(Boolean); return p.length>=2?p[p.length-2]:''; }
+/* נתיב שהודבק (למשל "העתק כנתיב" מהסייר) → כתובת שהדפדפן מבין: C:\a b\x.html → file:///C:/a b/x.html ; \\server\share → file://server/share */
+function normUrl(u){
+  u=String(u||'').trim().replace(/^["']+|["']+$/g,'');
+  if(/^[a-zA-Z]:[\\/]/.test(u))return 'file:///'+u.replace(/\\/g,'/').replace(/[%#?]/g,encodeURIComponent);
+  if(/^\\\\[^\\]/.test(u))return 'file:'+u.replace(/\\/g,'/').replace(/[%#?]/g,encodeURIComponent);
+  /* דומיין בלי פרוטוקול (google.com, www.x.co.il/path) → https:// — אחרת נטען כנתיב יחסי בתוך הפורטל. קובצי html/htm לא נחשבים דומיין */
+  if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?([\/?#].*)?$/i.test(u)&&!/\.(html?|php|aspx?)([?#].*)?$/i.test(u.split('/')[0]))return 'https://'+u;
+  return u;
+}
+function relUrl(segs){ return '../'+segs.map(s=>s.replace(/[%#?]/g,encodeURIComponent)).join('/'); }
+async function setupRoot(){
+  if(!window.showDirectoryPicker){ toast('נתמך ב-Chrome/Edge בלבד'); return null; }
+  if(!guardPicker())return null;
+  try{
+    const pf=portalFolderName();
+    toast('בחר את ספריית האב'+(rootName?' ("'+rootName+'" לפי קובץ ההגדרות)':'')+' — התיקייה שמכילה גם את תיקיית הפורטל'+(pf?' ("'+pf+'")':'')+' וגם את תיקיות המערכות. לא את תיקיית המערכת עצמה.',9000);
+    const h=await window.showDirectoryPicker({id:'portalRoot',mode:'read'});
+    if(pf){ try{ await h.getDirectoryHandle(pf); }catch(e){ toast('בחרת את "'+h.name+'", אבל היא לא מכילה את "'+pf+'". בחר את התיקייה שנמצאת מעליה (ספריית האב), זו שרואים בה יחד את "'+pf+'" ואת תיקיות המערכות.',12000); return null; } }
+    rootHandle=h; await idbSet('rootHandle',h);
+    if(!rootName){ rootName=h.name; if(configHandle&&cfgState==='connected')await commit(st=>{ st.rootName=h.name; }); } /* נשמר בקובץ המשותף כרמז למשתמשים/מחשבים אחרים */
+    return h;
+  }catch(e){ if(e.name!=='AbortError')toast('שגיאה: '+e.message); return null; }
+}
+async function pickSystemFile(){
+  let root=await getRoot();
+  if(!root){
+    /* בורר תיקייה צורך את הלחיצה, ולכן אי אפשר לפתוח מיד גם בורר קבצים — מבקשים ללחוץ שוב */
+    root=await setupRoot(); if(root)toast('ספריית האב נשמרה ✓ — לחץ שוב על "בחר…" ובחר את קובץ המערכת',6000); return null;
+  }
+  /* ספריית אב כבר שמורה בדפדפן: לא בוחרים מחדש, רק מאשרים גישה (אם Chrome מבקש) */
+  if(!(await ensurePerm(root,'read'))){ toast('נדרש אישור גישה לספריית האב "'+root.name+'" — לחץ שוב על "בחר…" ואשר. לשינוי הספרייה: הגדרות.',7000); return null; }
+  if(!guardPicker())return null;
+  try{
+    const [fh]=await window.showOpenFilePicker({startIn:root,types:[{description:'HTML',accept:{'text/html':['.html','.htm']}}]});
+    const segs=await root.resolve(fh);
+    if(!segs){ toast('הקובץ נמצא מחוץ לספריית האב — הדבק נתיב מלא ידנית'); return null; }
+    return {name:fh.name,url:relUrl(segs)};
+  }catch(e){ if(e.name==='SecurityError')toast('לחץ שוב על "בחר…" (ההרשאה לספרייה אושרה זה עתה)',5000); else if(e.name!=='AbortError')toast('שגיאה: '+e.message); return null; }
+}
+async function findByName(dir,name,depth,out,path){
+  if(depth>4)return;
+  try{ for await(const [n,h] of dir.entries()){ if(h.kind==='file'){ if(n===name)out.push(path.concat(n)); } else if(!/^(node_modules|\.git)$/i.test(n)) await findByName(h,name,depth+1,out,path.concat(n)); } }catch(e){}
+}
+/* תיקון מערכות שנשמרו עם שם קובץ בלבד: חיפוש בספריית האב (מעדיף תוצאה שאינה בתיקיית גיבוי/OLD) */
+async function repairPaths(){
+  const root=await getRoot();
+  if(!root||!(await ensurePerm(root,'read'))){ toast('הגדר קודם את ספריית האב'); return; }
+  const BK=/גיבוי|backup|old|bak/i; let fixed=0; const bad=[];
+  for(const s of SYS.filter(x=>!/[\/\\:]/.test(x.url))){
+    const out=[]; await findByName(root,s.url,0,out,[]);
+    const good=out.filter(p=>!p.slice(0,-1).some(x=>BK.test(x)));
+    const pick=good.length===1?good[0]:(!good.length&&out.length===1?out[0]:null);
+    if(pick){ const u=relUrl(pick); await editSystem(s.id,{url:u}); if(frames[s.id])frames[s.id].src=u; fixed++; }
+    else bad.push(s.name+(out.length?' (כמה התאמות)':' (לא נמצא)'));
+  }
+  toast(fixed?('תוקנו '+fixed+' מערכות'+(bad.length?' · לא נפתרו: '+bad.join(', '):'')):(bad.length?('לא נפתרו: '+bad.join(', ')):'אין נתיבים לתיקון'));
+}
+/* מחזיר true אם הקובץ נקרא בהצלחה (גם אם ריק), false בכשל */
+async function readConfig(){ try{ const f=await configHandle.getFile(); const t=await f.text(); if(!t.trim())return true; const r=parseConfig(t); if(!r.ok){ toast('קובץ ההגדרות אינו תקין: '+r.error); return false; } SYS=r.systems; background=r.background; CATORDER=r.categoryOrder.length?r.categoryOrder:deriveCats(SYS); configVersion=r.version||0; if(r.rootName)rootName=r.rootName; ensureCats(); if(r.skipped)toast(r.skipped+' רשומות לא תקינות דולגו'); saveLocalCache(); return true; }catch(e){ toast('שגיאה בקריאת קובץ ההגדרות'); return false; } }
+async function writeConfig(){ if(!configHandle)return; try{ configVersion=(configVersion||0)+1; const w=await configHandle.createWritable(); await w.write(JSON.stringify({version:configVersion,rootName:rootName,systems:SYS,categoryOrder:CATORDER,background:background},null,2)); await w.close(); markSynced(); }catch(e){ setCfg('error','כתיבה נכשלה'); toast('שגיאה בכתיבה לקובץ ההגדרות'); } }
+
+/* ---------- סטטוס חיבור לקובץ ההגדרות (סרגל עליון) + חיבור מחדש ---------- */
+const CFG_LABEL={connected:['ok','מחובר'],needperm:['warn','נדרש אישור'],error:['bad','שגיאת חיבור'],none:['','לא מחובר']};
+function setCfg(state,msg){ cfgState=state; cfgMsg=msg||''; updateCfgStatus(); }
+function markSynced(){ cfgLastSync=Date.now(); if(cfgState!=='connected')setCfg('connected'); else updateCfgStatus(); }
+function updateCfgStatus(){
+  const el=$('#cfgStatus'); if(!el)return;
+  const L=CFG_LABEL[cfgState]||CFG_LABEL.none;
+  el.className='cfg-pill '+L[0];
+  $('#cfgTxt').textContent=L[1]+((cfgState!=='none'&&configName)?' · '+configName:'');
+  const t=new Date(cfgLastSync).toLocaleTimeString('he-IL');
+  el.title='קובץ הגדרות: '+L[1]+(configName?(' ('+configName+')'):'')+(cfgMsg?(' — '+cfgMsg):'')+(cfgState==='connected'&&cfgLastSync?(' · סונכרן '+t):'')+(cfgState==='needperm'?' · לחץ על "חבר מחדש" (או בכל מקום בדף) ואשר גישה':'');
+  const b=$('#btnCfgReconnect'); if(b){ b.classList.toggle('attn',cfgState==='needperm'||cfgState==='error'); b.title=cfgState==='none'?'חבר קובץ הגדרות':'חבר מחדש לקובץ ההגדרות'; }
+}
+function afterConnect(quiet){ markSynced(); startConfigPoll(); applyBg(); initCatOrder(); renderSidebar(); renderDashboard(); if(!quiet)toast('חובר לקובץ: '+configName); }
+async function reconnectConfig(){
+  if(!FS_OK){ toast('חיבור חי נתמך ב-Chrome/Edge בלבד'); return; }
+  let h=configHandle; if(!h){ try{ h=await idbGet('configHandle'); }catch(e){} }
+  if(!h){ await connectConfig(); return; }
+  configHandle=h; configName=h.name||configName||'config.json';
+  if(!(await ensurePerm(h))){ setCfg('needperm','ההרשאה לא אושרה'); toast('לא ניתנה הרשאה לקובץ ההגדרות'); return; }
+  if(await readConfig()){ afterConnect(); return; }
+  setCfg('error','הקובץ לא נגיש — בחר אותו מחדש'); await connectConfig();
+}
+/* אם ההרשאה דורשת אישור (נדרשת לחיצה): מנסים להתחבר בלחיצה/מקש הראשונים בדף, כדי שהחיבור יקרה מעצמו בפתיחה */
+function armAutoReconnect(){
+  if(cfgState!=='needperm'||!configHandle)return;
+  const off=()=>{ document.removeEventListener('pointerdown',h,true); document.removeEventListener('keydown',h,true); };
+  async function h(e){ off(); if(cfgState!=='needperm')return; if(e.target&&e.target.closest&&e.target.closest('#btnCfgReconnect'))return;
+    try{ if(await ensurePerm(configHandle)&&await readConfig())afterConnect(); }catch(x){} }
+  document.addEventListener('pointerdown',h,true); document.addEventListener('keydown',h,true);
+}
+function saveLocalCache(){ try{ localStorage.setItem(K_SYS,JSON.stringify(SYS)); localStorage.setItem(K_CATORDER,JSON.stringify(CATORDER)); if(background)localStorage.setItem('portal_bg',background); else localStorage.removeItem('portal_bg'); }catch(e){} }
+/* concurrency-safe write: re-read fresh, apply delta, bump version */
+async function commit(mutate){
+  if(configHandle){
+    if(cfgState==='needperm'){ toast('אין חיבור לקובץ ההגדרות — לחץ "חבר מחדש" בסרגל העליון'); return false; }
+    let fresh=null; try{ const f=await configHandle.getFile(); const t=await f.text(); if(t.trim()){ const r=parseConfig(t); if(r.ok)fresh={systems:r.systems,background:r.background,categoryOrder:r.categoryOrder,version:r.version,rootName:r.rootName}; } }catch(e){}
+    const st={ systems: fresh?fresh.systems:SYS.slice(), background: fresh?fresh.background:background, categoryOrder: (fresh&&fresh.categoryOrder.length)?fresh.categoryOrder:CATORDER.slice(), version: fresh?fresh.version:configVersion, rootName: (fresh&&fresh.rootName)||rootName };
+    try{ mutate(st); }catch(e){}
+    st.version=(st.version||0)+1;
+    try{ const w=await configHandle.createWritable(); await w.write(JSON.stringify({version:st.version,rootName:st.rootName,systems:st.systems,categoryOrder:st.categoryOrder,background:st.background},null,2)); await w.close(); }
+    catch(e){ setCfg(e&&e.name==='NotAllowedError'?'needperm':'error','כתיבה נכשלה'); toast('שגיאה בכתיבה לקובץ ההגדרות'); return false; }
+    SYS=st.systems; background=st.background; CATORDER=st.categoryOrder; configVersion=st.version; rootName=st.rootName||rootName; ensureCats(); saveLocalCache(); markSynced(); return true;
+  } else {
+    const st={systems:SYS,background:background,categoryOrder:CATORDER}; try{ mutate(st); }catch(e){}
+    SYS=st.systems; background=st.background; CATORDER=st.categoryOrder; ensureCats(); saveLocalCache(); return true;
+  }
+}
+function reconcileOrder(freshList,ids){ const map=new Map(freshList.map(s=>[s.id,s])); const out=[]; ids.forEach(id=>{ if(map.has(id)){out.push(map.get(id));map.delete(id);} }); map.forEach(v=>out.push(v)); return out; }
+function reconcileCats(systemsList,order){ const present=new Set(systemsList.map(s=>s.category||'כללי')); const out=order.filter(c=>present.has(c)); present.forEach(c=>{ if(!out.includes(c))out.push(c); }); return out; }
+/* בדיקה אחת: קוראת את הקובץ, מעדכנת סטטוס חיבור, וטוענת מחדש אם ה-version השתנה */
+async function pollConfigOnce(){
+  if(!configHandle||dragging||cfgState==='needperm'||$('#ovManage').classList.contains('open')||$('#ovSettings').classList.contains('open'))return;
+  try{ const f=await configHandle.getFile(); const t=await f.text(); markSynced(); if(!t.trim())return; const r=parseConfig(t); if(!r.ok)return;
+    if((r.version||0)!==configVersion){ if(r.rootName)rootName=r.rootName; SYS=r.systems; background=r.background; CATORDER=r.categoryOrder.length?r.categoryOrder:deriveCats(SYS); ensureCats(); configVersion=r.version||0; saveLocalCache(); applyBg(); renderSidebar(); renderDashboard(); toast('רשימת המערכות עודכנה ע״י משתמש אחר'); }
+  }catch(e){ if(e&&e.name==='NotAllowedError')setCfg('needperm','ההרשאה בוטלה'); else setCfg('error',e&&e.name==='NotFoundError'?'הקובץ לא נמצא (הוזז/נמחק?)':'הקובץ לא נגיש'); }
+}
+function startConfigPoll(){ stopConfigPoll(); if(!configHandle)return; configPollTimer=setInterval(pollConfigOnce,15000); }
+function stopConfigPoll(){ if(configPollTimer)clearInterval(configPollTimer); configPollTimer=null; }
+/* ---- config validation ---- */
+function validateSystems(arr){
+  const out=[], seen=new Set(); let skipped=0;
+  (Array.isArray(arr)?arr:[]).forEach(s=>{
+    if(s&&typeof s==='object'&&typeof s.name==='string'&&s.name.trim()&&typeof s.url==='string'&&s.url.trim()){
+      let id=(typeof s.id==='string'&&s.id.trim())?s.id.trim():genId(); while(seen.has(id))id=genId(); seen.add(id);
+      out.push({id,name:s.name.trim(),category:(typeof s.category==='string'&&s.category.trim())?s.category.trim():'כללי',url:s.url.trim(),icon:(typeof s.icon==='string'&&s.icon.trim())?s.icon.replace(/^fa-/,''):'window-maximize',...(typeof s.external==='boolean'?{external:s.external}:{})});
+    } else skipped++;
+  });
+  return {systems:out,skipped};
+}
+function parseConfig(text){
+  let o; try{ o=JSON.parse(text); }catch(e){ return {ok:false,error:'JSON לא תקין (שגיאת תחביר)'}; }
+  const src = Array.isArray(o)?o : (o&&Array.isArray(o.systems)?o.systems:null);
+  if(!src) return {ok:false,error:'מבנה לא תקין — לא נמצא מערך מערכות'};
+  const {systems,skipped}=validateSystems(src);
+  const background=(o&&typeof o.background==='string')?o.background:'';
+  const categoryOrder=(o&&Array.isArray(o.categoryOrder))?o.categoryOrder.filter(x=>typeof x==='string'&&x.trim()):[];
+  const version=(o&&typeof o.version==='number')?o.version:0;
+  const rootName=(o&&typeof o.rootName==='string')?o.rootName:'';
+  return {ok:true,systems,background,categoryOrder,version,rootName,skipped};
+}
+async function connectConfig(){ if(!FS_OK){toast('הדפדפן אינו תומך — השתמש בייבוא/ייצוא');return;} if(!guardPicker())return; try{ const [h]=await window.showOpenFilePicker({types:[{description:'JSON',accept:{'application/json':['.json']}}]}); if(!(await ensurePerm(h)))return; configHandle=h; configName=h.name; await idbSet('configHandle',h); if(await readConfig())markSynced(); else setCfg('error','קריאת הקובץ נכשלה'); startConfigPoll(); toast('חובר קובץ הגדרות: '+h.name); applyBg(); renderSidebar(); renderDashboard(); renderSettings(); }catch(e){ if(e.name!=='AbortError')toast('שגיאה: '+e.message); } }
+async function createConfig(){ if(!FS_OK){toast('הדפדפן אינו תומך');return;} if(!guardPicker())return; try{ const h=await window.showSaveFilePicker({suggestedName:'portal-systems.json',types:[{description:'JSON',accept:{'application/json':['.json']}}]}); if(!(await ensurePerm(h)))return; configHandle=h; configName=h.name; await idbSet('configHandle',h); setCfg('connected'); await writeConfig(); startConfigPoll(); toast('נוצר קובץ הגדרות: '+h.name); renderSettings(); }catch(e){ if(e.name!=='AbortError')toast('שגיאה: '+e.message); } }
+async function disconnectConfig(){ configHandle=null; configName=''; stopConfigPoll(); setCfg('none'); try{await idbDel('configHandle');}catch(e){} toast('נותק קובץ ההגדרות (הנתונים נשמרים בדפדפן)'); renderSettings(); }
+function importConfigFile(file){ const rd=new FileReader(); rd.onload=async()=>{ const res=parseConfig(rd.result); if(!res.ok){ toast('ייבוא נכשל: '+res.error); return; } if(res.rootName)rootName=res.rootName; SYS=res.systems; background=res.background; CATORDER=res.categoryOrder.length?res.categoryOrder:deriveCats(SYS); ensureCats(); saveLocalCache(); applyBg(); renderSidebar(); renderDashboard(); renderSettings(); if(configHandle)await writeConfig(); toast('הייבוא הושלם'+(res.skipped?(' ('+res.skipped+' דולגו)'):'')); }; rd.onerror=()=>toast('שגיאה בקריאת הקובץ'); rd.readAsText(file); }
+function exportConfigFile(){ const blob=new Blob([JSON.stringify({version:configVersion,rootName:rootName,systems:SYS,categoryOrder:CATORDER,background:background},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='portal-systems.json'; a.click(); toast('יוצא קובץ הגדרות'); }
+function applyBg(){ const d=$('#dash'); if(!d)return; d.style.backgroundSize='cover'; d.style.backgroundPosition='center'; d.style.backgroundImage=background?('linear-gradient(rgba(13,17,23,.74),rgba(13,17,23,.84)), url("'+background+'")'):''; }
+async function setBackground(dataurl){ await commit(st=>{ st.background=dataurl||''; }); applyBg(); }
+function openSettings(){ renderSettings(); $('#ovSettings').classList.add('open'); getRoot().then(r=>{ if(r)renderSettings(); }); }
+function renderSettings(){
+  const b=$('#settingsBody'); const connected=!!configHandle;
+  let html='<div class="frm" style="margin-bottom:16px"><div class="frm-title">מקור נתונים — קובץ JSON חיצוני</div>';
+  html+='<div style="font-size:12.5px;color:var(--muted);margin-bottom:11px">שמירת רשימת המערכות והנתיבים המלאים בקובץ חיצוני. כך אפשר לעבוד עם מערכות מכל תיקייה, ולשתף את אותו קובץ בין מחשבים.</div>';
+  html+='<div class="folder-line">'+icon(cfgState==='connected'?'shield':'folder')+' <b>'+(connected?(esc(configName)+' — '+CFG_LABEL[cfgState][1]):'לא מחובר — הנתונים נשמרים בדפדפן')+'</b></div>';
+  if(connected&&cfgState!=='connected')html+='<div style="font-size:12px;color:var(--warn);margin:0 0 8px">לחץ על כפתור החיבור מחדש בסרגל העליון (או "חבר קובץ JSON") כדי לחדש את הגישה לקובץ.</div>';
+  { const pr=pickerBlockReason();
+    if(pr==='file')html+='<div style="font-size:12px;color:var(--bad);margin:0 0 8px">הפורטל פתוח כעת מתוך file:// — Chrome חוסם בחירת קובץ/תיקייה מעמוד כזה (גם בלשונית רגילה). הרץ את start-portal.bat ועבור ל-http://localhost:8080/... כדי לחבר או לתקן את קובץ ההגדרות. קריאה וכתיבה בקובץ שכבר מחובר ימשיכו לעבוד כרגיל גם ב-file://.</div>';
+    else if(pr==='frame')html+='<div style="font-size:12px;color:var(--bad);margin:0 0 8px">הפורטל מוצג כרגע בתוך מסגרת מוטמעת (iframe/תצוגה מקדימה) ולא בלשונית דפדפן רגילה. Chrome חוסם בחירת קובץ/תיקייה במצב כזה — פתח את כתובת הפורטל בלשונית רגילה כדי לחבר או לתקן את קובץ ההגדרות. קריאה וכתיבה בקובץ שכבר מחובר ימשיכו לעבוד כרגיל.</div>';
+  }
+  if(FS_OK){ html+='<div class="frm-act"><button class="btn btn-primary" id="s_connect">'+icon('folder')+' חבר קובץ JSON</button><button class="btn btn-line" id="s_create">'+icon('plus')+' צור חדש</button>'+(connected?'<button class="btn btn-line" id="s_disc">נתק</button>':'')+'</div>'; }
+  else { html+='<div style="font-size:12px;color:var(--warn);margin:8px 0">חיבור חי נתמך ב-Chrome/Edge בלבד. אפשר להשתמש בייבוא/ייצוא.</div>'; }
+  html+='<div class="frm-act"><button class="btn btn-line" id="s_import">'+icon('folder')+' ייבוא מקובץ</button><button class="btn btn-line" id="s_export">'+icon('up-right-from-square')+' ייצוא לקובץ</button><input type="file" id="s_importFile" accept=".json,application/json" style="display:none"></div></div>';
+  if(window.showDirectoryPicker){
+    html+='<div class="frm" style="margin-bottom:16px"><div class="frm-title">ספריית אב של המערכות</div>';
+    html+='<div style="font-size:12.5px;color:var(--muted);margin-bottom:11px">בחר פעם אחת את הספרייה שמכילה את הפורטל ואת תיקיות המערכות. מכאן, בחירת קובץ בהוספת מערכת תשמור אוטומטית נתיב יחסי תקין (<span dir="ltr">../תיקייה/קובץ.html</span>).</div>';
+    html+='<div class="folder-line">'+icon(rootHandle?'shield':'folder')+' <b>'+(rootHandle?('מוגדר: '+esc(rootHandle.name)):(rootName?('לא אושרה בדפדפן זה — לפי קובץ ההגדרות: '+esc(rootName)):'לא הוגדר'))+'</b></div>';
+    if(rootName)html+='<div style="font-size:12px;color:var(--muted);margin:0 0 8px">שם ספריית האב נשמר בקובץ ההגדרות המשותף. ההרשאה עצמה נשמרת בדפדפן (פעם אחת לכל דפדפן/מחשב).</div>';
+    html+='<div class="frm-act"><button class="btn btn-primary" id="s_root">'+icon('folder')+' '+(rootHandle?'שנה ספריית אב':'בחר ספריית אב')+'</button>'+(rootHandle?'<button class="btn btn-line" id="s_repair">'+icon('rotate-right')+' תקן נתיבים חסרים</button>':'')+'</div></div>';
+  }
+  html+='<div class="frm"><div class="frm-title">תמונת רקע למסך הבית</div>';
+  html+='<div style="font-size:12.5px;color:var(--muted);margin-bottom:11px">תמונה שתוצג ברקע מסך הבית (הדשבורד).</div>';
+  html+='<div class="frm-act"><button class="btn btn-primary" id="s_bg">'+icon('window-maximize')+' בחר תמונה</button>'+(background?'<button class="btn btn-line" id="s_bgRemove">'+icon('trash')+' הסר רקע</button>':'')+'<input type="file" id="s_bgFile" accept="image/*" style="display:none"></div>';
+  if(background)html+='<div style="margin-top:12px;height:96px;border-radius:10px;border:1px solid var(--line2);background-size:cover;background-position:center;background-image:url(\''+background+'\')"></div>';
+  html+='</div>';
+  b.innerHTML=html;
+  if(FS_OK){ $('#s_connect').addEventListener('click',connectConfig); $('#s_create').addEventListener('click',createConfig); if(connected)$('#s_disc').addEventListener('click',disconnectConfig); }
+  if($('#s_root'))$('#s_root').addEventListener('click',async()=>{ if(await setupRoot()){ toast('ספריית האב הוגדרה'); renderSettings(); } });
+  if($('#s_repair'))$('#s_repair').addEventListener('click',repairPaths);
+  $('#s_import').addEventListener('click',()=>$('#s_importFile').click());
+  $('#s_importFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)importConfigFile(f);});
+  $('#s_export').addEventListener('click',exportConfigFile);
+  $('#s_bg').addEventListener('click',()=>$('#s_bgFile').click());
+  $('#s_bgFile').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f){ if(f.size>4*1024*1024){toast('התמונה גדולה מדי (מקס׳ ~4MB)');return;} const r=new FileReader(); r.onload=()=>{ setBackground(r.result); renderSettings(); toast('הרקע עודכן'); }; r.readAsDataURL(f); }});
+  if(background&&$('#s_bgRemove'))$('#s_bgRemove').addEventListener('click',()=>{setBackground('');renderSettings();toast('הרקע הוסר');});
+}
+window.connectConfig=connectConfig;window.openSettings=openSettings;
+
+/* ---------- categories ---------- */
+function categories(list){ const map=new Map(); (list||SYS).forEach(s=>{const c=s.category||'כללי'; if(!map.has(c))map.set(c,[]); map.get(c).push(s);}); return map; }
+function getGroups(list){ const map=categories(list); const order=CATORDER.filter(c=>map.has(c)); map.forEach((v,c)=>{ if(!order.includes(c))order.push(c); }); return order.map(c=>[c,map.get(c)]); }
+/* drag reordering (systems within a category + categories) */
+function dragReorderSys(overId){ if(!dragSysId||dragSysId===overId)return; const dc=(byId(dragSysId)||{}).category||'כללי'; const oc=(byId(overId)||{}).category||'כללי'; if(dc!==oc)return; const a=SYS.findIndex(s=>s.id===dragSysId); if(a<0)return; const [it]=SYS.splice(a,1); let ti=SYS.findIndex(s=>s.id===overId); if(ti<0)SYS.push(it); else SYS.splice(ti,0,it); renderSidebar(); renderDashboard(); }
+function dragReorderCat(overCat){ if(!dragCat||dragCat===overCat)return; const a=CATORDER.indexOf(dragCat); if(a<0)return; CATORDER.splice(a,1); let ti=CATORDER.indexOf(overCat); if(ti<0)CATORDER.push(dragCat); else CATORDER.splice(ti,0,dragCat); renderSidebar(); renderDashboard(); }
+async function persistSysOrder(){ const ids=SYS.map(s=>s.id); await commit(st=>{ st.systems=reconcileOrder(st.systems,ids); }); renderSidebar(); renderDashboard(); }
+async function persistCatOrder(){ const order=CATORDER.slice(); await commit(st=>{ st.categoryOrder=reconcileCats(st.systems,order); }); renderSidebar(); renderDashboard(); }
+
+/* ---------- sidebar ---------- */
+function renderSidebar(){
+  const q=($('#search').value||'').trim().toLowerCase();
+  const list=q?SYS.filter(s=>s.name.toLowerCase().includes(q)||(s.category||'').toLowerCase().includes(q)):SYS;
+  const nav=$('#nav');
+  if(!list.length){ nav.innerHTML='<div class="no-res">'+icon('magnifying-glass')+'<br>לא נמצאו מערכות</div>'; return; }
+  const groups=getGroups(list); const drag=q?'false':'true'; let html='';
+  for(const [cat,items] of groups){
+    const closed=closedCats.has(cat)&&!q;
+    html+='<div class="cat'+(closed?' closed':'')+'" data-cat="'+escAttr(cat)+'"><div class="cat-head" draggable="'+drag+'">'+icon('chevron-down','chev')+'<span class="cat-name">'+esc(cat)+'</span><span class="cat-count">'+items.length+'</span></div><div class="cat-list">'+
+      items.map(s=>'<div class="nav-item'+(activeId===s.id?' active':'')+(openTabs.includes(s.id)?' open':'')+'" data-id="'+s.id+'" draggable="'+drag+'" title="'+escAttr(s.name)+'">'+icon(s.icon)+'<span class="item-name">'+esc(s.name)+'</span>'+extMark(s.id)+'<span class="sdot '+dotClass(s.id)+'" title="סטטוס"></span><span class="odot"></span></div>').join('')+
+      '</div></div>';
+  }
+  nav.innerHTML=html;
+  $$('#nav .cat-head').forEach(h=>{ const cat=h.parentElement.dataset.cat;
+    h.addEventListener('click',()=>{ if(closedCats.has(cat))closedCats.delete(cat);else closedCats.add(cat);localStorage.setItem(K_CATS,JSON.stringify([...closedCats]));h.parentElement.classList.toggle('closed');setTimeout(fixHeights,0); });
+    h.addEventListener('dragstart',e=>{ dragCat=cat; dragSysId=null; dragging=true; try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',cat);}catch(_){}});
+    h.addEventListener('dragend',()=>{ if(dragCat!==null){dragCat=null;dragging=false;persistCatOrder();} });
+    h.addEventListener('dragover',e=>{ if(dragCat!==null){ e.preventDefault(); dragReorderCat(cat);} });
+  });
+  $$('#nav .nav-item').forEach(it=>{ const id=it.dataset.id;
+    it.addEventListener('click',()=>openSystem(id));
+    it.addEventListener('dragstart',e=>{ dragSysId=id; dragCat=null; dragging=true; e.stopPropagation(); try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',id);}catch(_){}});
+    it.addEventListener('dragend',()=>{ if(dragSysId!==null){dragSysId=null;dragging=false;persistSysOrder();} });
+    it.addEventListener('dragover',e=>{ if(dragSysId!==null){ e.preventDefault(); dragReorderSys(id);} });
+  });
+  fixHeights();
+}
+function fixHeights(){ $$('#nav .cat-list').forEach(l=>{ if(!l.parentElement.classList.contains('closed')&&!document.body.classList.contains('collapsed'))l.style.maxHeight=l.scrollHeight+'px'; else if(!document.body.classList.contains('collapsed'))l.style.maxHeight='0px'; }); }
+
+/* ---------- tabs ---------- */
+function renderTabs(){
+  const tabs=$('#tabs'); tabs.innerHTML='';
+  openTabs.forEach(id=>{ const s=byId(id); if(!s)return;
+    const el=document.createElement('div');
+    el.className='tab'+(activeId===id?' active':'')+((splitMode&&id===splitId)?' split':''); el.dataset.id=id; el.title=s.name; el.draggable=true;
+    el.innerHTML=icon(s.icon,'ti')+'<span class="tname">'+esc(s.name)+'</span>'+extMark(id)+'<button class="tx" title="סגור">'+icon('xmark')+'</button>';
+    /* מערכת חיצונית: הלחיצה (מחוות משתמש) פותחת/מקפיצה את החלון הנפרד */
+    el.addEventListener('click',e=>{ if(e.target.closest('.tx')){closeTab(id);} else { if(isExt(id))openExternal(id); switchTab(id); } });
+    el.addEventListener('contextmenu',e=>{ e.preventDefault(); showCtx(e.clientX,e.clientY,id); });
+    el.addEventListener('dragstart',e=>{ dragId=id; el.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain',id);}catch(_){} });
+    el.addEventListener('dragend',()=>{ dragId=null; el.classList.remove('dragging'); });
+    el.addEventListener('dragover',e=>{ e.preventDefault(); if(dragId&&dragId!==id)reorderTabs(dragId,id); });
+    tabs.appendChild(el);
+  });
+  const has=!!activeId, ax=has&&isExt(activeId), nonExt=openTabs.filter(t=>!isExt(t)).length; $('#btnRefresh').disabled=!has||ax; $('#btnPopout').disabled=!has; $('#btnZen').disabled=!has||ax; $('#btnSplit').disabled=nonExt<2||ax; $('#btnSplitH').disabled=nonExt<2||ax; $('#btnCloseAll').disabled=openTabs.length===0;
+}
+
+/* ---------- frames / layout / split / spinner / errors ---------- */
+let splitMode=false, splitId=null, dragId=null, splitDir='v'; /* v = זה לצד זה, h = זה מעל זה */
+let splitRatio=Math.min(0.85,Math.max(0.15,parseFloat(localStorage.getItem('portal_split_ratio'))||0.5));
+const frameLoading=new Set(), frameError=new Set();
+function makeFrame(id,url){
+  const f=document.createElement('iframe'); f.dataset.id=id; frameLoading.add(id); frameError.delete(id);
+  f.addEventListener('load',()=>{ frameLoading.delete(id); frameError.delete(id); if(statusMap[id]!=='missing')setStatus(id,'ok'); updateOverlays(); });
+  f.addEventListener('error',()=>{ frameLoading.delete(id); frameError.add(id); setStatus(id,'missing'); updateOverlays(); });
+  try{ f.src=url; }catch(e){ frameLoading.delete(id); frameError.add(id); }
+  $('#viewport').appendChild(f); frames[id]=f; return f;
+}
+function layoutFrames(){
+  const dash=$('#dash'), div=$('#splitDivider');
+  if(!activeId){ Object.values(frames).forEach(f=>f.style.display='none'); dash.classList.remove('hidden'); div.style.display='none'; $('#btnSplit').classList.remove('on'); $('#btnSplitH').classList.remove('on'); updateOverlays(); return; }
+  dash.classList.add('hidden');
+  const useSplit = splitMode && splitId && frames[splitId] && splitId!==activeId && !isExt(activeId);
+  const hz = useSplit && splitDir==='h';
+  const pct=(splitRatio*100).toFixed(2)+'%', rpct=((1-splitRatio)*100).toFixed(2)+'%';
+  const box=(f,l,r,t,b,w,h)=>{ f.style.left=l; f.style.right=r; f.style.top=t; f.style.bottom=b; f.style.width=w; f.style.height=h; };
+  Object.keys(frames).forEach(fid=>{ const f=frames[fid];
+    if(fid===activeId){ f.style.display='block'; if(!useSplit)box(f,'0','0','0','0','100%','100%'); else if(hz)box(f,'0','0',pct,'auto','100%',rpct); else box(f,pct,'auto','0','0',rpct,'100%'); }
+    else if(useSplit && fid===splitId){ f.style.display='block'; if(hz)box(f,'0','0','0','auto','100%',pct); else box(f,'0','auto','0','0',pct,'100%'); }
+    else f.style.display='none';
+  });
+  div.style.display=useSplit?'block':'none'; div.classList.toggle('hz',hz); $('#viewport').classList.toggle('hz',hz);
+  div.style.left=(useSplit&&!hz)?pct:''; div.style.top=hz?pct:'';
+  $('#btnSplit').classList.toggle('on',useSplit&&!hz); $('#btnSplitH').classList.toggle('on',hz);
+  updateOverlays();
+}
+function applySplitSizes(){ layoutFrames(); }
+function updateOverlays(){
+  const ext=!!activeId&&isExt(activeId);
+  const err = !ext && activeId && frameError.has(activeId) && !(splitMode&&splitId&&frames[splitId]&&splitId!==activeId);
+  $('#viewErr').style.display=err?'flex':'none';
+  const loading=!ext&&((activeId&&frameLoading.has(activeId))||(splitMode&&splitId&&frameLoading.has(splitId)));
+  $('#spinner').style.display=(loading&&!err)?'flex':'none';
+  updateExtCard();
+}
+
+/* ---------- מערכות חיצוניות (חוסמות הטמעה ב-iframe, למשל monday): חלון דפדפן נפרד בלי שורת לשוניות ---------- */
+const extWins={}; let extTimer=null;
+function looksExternal(url){ try{ const u=new URL(url); if(!/^https?:$/.test(u.protocol))return false; const h=u.hostname; return !(h==='localhost'||/^127\./.test(h)||h==='[::1]'||/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(h)||!h.includes('.')); }catch(e){ return false; } }
+function isExt(x){ const s=(x&&typeof x==='object')?x:byId(x); if(!s)return false; return typeof s.external==='boolean'?s.external:looksExternal(s.url); }
+function extOpen(id){ const w=extWins[id]; return !!(w&&!w.closed); }
+function dotClass(id){ return isExt(id)?(extOpen(id)?'ok':'unknown'):(statusMap[id]||'unknown'); }
+function extMark(id){ return isExt(id)?'<span class="ext-mark'+(extOpen(id)?' open':'')+'" title="נפתחת בחלון נפרד">'+icon('up-right-from-square')+'</span>':''; }
+function hostOf(u){ try{ return new URL(u).hostname; }catch(e){ return u; } }
+function extFeatures(){ const aw=screen.availWidth||1280, ah=screen.availHeight||800, W=Math.max(900,Math.round(aw*.85)), H=Math.round(ah*.9); return 'popup=yes,width='+Math.min(W,aw)+',height='+H+',left='+Math.max(0,Math.round((aw-W)/2))+',top='+Math.max(0,Math.round((ah-H)/2)); }
+/* חלון בשם קבוע: לחיצה חוזרת מקפיצה את אותו חלון בלי לטעון אותו מחדש. חלון חדש הוא about:blank נגיש (מנווטים אותו); חלון שכבר נטען מדומיין אחר חוסם קריאת הכתובת (לא נוגעים בו). */
+function openExternal(id){
+  const s=byId(id); if(!s)return false;
+  let w=null; try{ w=window.open('','portal_ext_'+id,extFeatures()); }catch(e){}
+  if(!w){ toast('הדפדפן חסם את החלון — אפשר חלונות קופצים עבור הפורטל (הסמל בשורת הכתובת)',6000); return false; }
+  let fresh=false; try{ fresh=(w.location.href==='about:blank'); }catch(e){ fresh=false; }
+  if(fresh){ try{ w.location.replace(s.url); }catch(e){ w.location.href=s.url; } }
+  try{ w.focus(); }catch(e){}
+  extWins[id]=w; startExtWatch(); updateExtUi(); return true;
+}
+function closeExternalWindow(id){ const w=extWins[id]; if(w&&!w.closed){ try{ w.close(); }catch(e){} } setTimeout(()=>{ if(extWins[id]&&extWins[id].closed)delete extWins[id]; updateExtUi(); },200); }
+function startExtWatch(){ if(extTimer)return; extTimer=setInterval(()=>{ let ch=false; Object.keys(extWins).forEach(id=>{ if(extWins[id]&&extWins[id].closed){ delete extWins[id]; ch=true; } }); if(ch)updateExtUi(); if(!Object.keys(extWins).length){ clearInterval(extTimer); extTimer=null; } },1500); }
+function updateExtUi(){ renderTabs(); renderSidebar(); updateExtCard(); }
+function updateExtCard(){
+  const c=$('#extCard'); if(!c)return; const on=!!activeId&&isExt(activeId); c.style.display=on?'flex':'none'; if(!on)return;
+  const s=byId(activeId), open=extOpen(activeId);
+  $('#ecIc').innerHTML=icon(s.icon); $('#ecName').textContent=s.name;
+  $('#ecState').innerHTML='<span class="ec-dot'+(open?' ok':'')+'"></span>'+(open?'החלון פתוח':'החלון לא פתוח')+' · <span dir="ltr">'+esc(hostOf(s.url))+'</span>';
+  $('#ecOpen').innerHTML=icon('up-right-from-square')+' '+(open?'הקפץ חלון':'פתח / הקפץ חלון');
+  $('#ecClose').style.display=open?'':'none';
+}
+function openSystem(id){
+  const s=byId(id); if(!s)return;
+  if(isExt(s)){ if(!openTabs.includes(id))openTabs.push(id); openExternal(id); switchTab(id); return; }
+  if(!frames[id]){ makeFrame(id,s.url); openTabs.push(id); } switchTab(id);
+}
+function switchTab(id){ if(splitMode&&id===splitId){ splitId=isExt(activeId)?null:activeId; if(!splitId)splitMode=false; } activeId=id; layoutFrames(); renderTabs(); renderSidebar(); saveTabs(); }
+function closeTab(id){
+  if(isExt(id)&&extOpen(id))toast('הלשונית נסגרה — החלון של '+(byId(id)||{}).name+' נשאר פתוח (אפשר לסגור אותו ישירות)',3500);
+  const f=frames[id]; if(f){ f.remove(); delete frames[id]; } frameLoading.delete(id);
+  const i=openTabs.indexOf(id); if(i>=0)openTabs.splice(i,1);
+  if(id===splitId){ splitId=null; }
+  if(splitMode && (openTabs.length<2 || !splitId)) splitMode=false;
+  if(activeId===id){ activeId=openTabs[i]||openTabs[i-1]||openTabs[openTabs.length-1]||null; if(!activeId)splitMode=false; }
+  layoutFrames(); renderTabs(); renderSidebar(); saveTabs();
+}
+function closeOthers(id){ openTabs.slice().forEach(t=>{ if(t!==id){ if(frames[t]){frames[t].remove();delete frames[t];} frameLoading.delete(t);} }); openTabs=[id]; splitMode=false; splitId=null; activeId=id; layoutFrames(); renderTabs(); renderSidebar(); saveTabs(); }
+function closeAll(){ openTabs.slice().forEach(t=>{ if(frames[t]){frames[t].remove();delete frames[t];} }); openTabs=[]; frameLoading.clear(); splitMode=false; splitId=null; activeId=null; layoutFrames(); renderTabs(); renderSidebar(); saveTabs(); }
+function showDashboard(){ activeId=null; splitMode=false; splitId=null; layoutFrames(); renderTabs(); renderSidebar(); saveTabs(); }
+/* dir: 'v' זה לצד זה, 'h' זה מעל זה. לחיצה על הכפתור הפעיל מבטלת; לחיצה על הכפתור השני מחליפה כיוון */
+function toggleSplit(dir){ dir=dir||'v'; if(splitMode&&splitDir===dir){ splitMode=false; } else if(splitMode){ splitDir=dir; } else { if(isExt(activeId)){toast('תצוגה מפוצלת לא זמינה למערכת חיצונית (חלון נפרד)');return;} const cand=openTabs.filter(t=>t!==activeId&&!isExt(t)); if(!cand.length){toast('צריך לפחות שתי לשוניות (לא חיצוניות) לתצוגה מפוצלת');return;} splitId=cand.pop(); splitDir=dir; splitMode=true; } layoutFrames(); renderTabs(); }
+function splitWith(id,dir){ if(isExt(id)||isExt(activeId)){toast('תצוגה מפוצלת לא זמינה למערכת חיצונית (חלון נפרד)');return;} if(id===activeId){ const other=openTabs.filter(t=>t!==activeId&&!isExt(t)); if(!other.length){toast('אין לשונית נוספת לפיצול');return;} splitId=other[other.length-1]; } else { splitId=id; } splitDir=dir||splitDir; splitMode=true; layoutFrames(); renderTabs(); }
+
+/* ---------- tab reorder (drag) ---------- */
+function reorderTabs(src,target){ if(src===target)return; const a=openTabs.indexOf(src); if(a<0)return; openTabs.splice(a,1); let ti=openTabs.indexOf(target); if(ti<0){openTabs.push(src);} else {openTabs.splice(ti,0,src);} renderTabs(); saveTabs(); }
+
+/* ---------- tab context menu ---------- */
+function showCtx(x,y,id){
+  const m=$('#ctxmenu');
+  const ext=isExt(id);
+  const items=(ext?[['popout','פתח / הקפץ חלון','up-right-from-square']]:[['refresh','רענן','rotate-right'],['popout','פתח בחלון חדש','up-right-from-square'],['split','פיצול זה לצד זה עם לשונית זו','split'],['splitH','פיצול זה מעל זה עם לשונית זו','split-h']]).concat([['sep'],['close','סגור','xmark'],['others','סגור אחרות','window-maximize'],['all','סגור הכל','trash']]);
+  m.innerHTML=items.map(it=> it[0]==='sep'?'<div class="ctx-sep"></div>':'<button class="ctx-item" data-act="'+it[0]+'">'+icon(it[2])+' '+it[1]+'</button>').join('');
+  m.style.display='block';
+  const mw=214, mh=m.offsetHeight||240;
+  m.style.left=Math.max(6,Math.min(x,window.innerWidth-mw-6))+'px';
+  m.style.top=Math.max(6,Math.min(y,window.innerHeight-mh-6))+'px';
+  m.querySelectorAll('.ctx-item').forEach(b=>b.addEventListener('click',()=>{ const a=b.dataset.act; hideCtx();
+    if(a==='refresh')refreshTab(id); else if(a==='popout'){ if(ext){ openExternal(id); switchTab(id); } else { const s=byId(id);if(s)window.open(s.url,'_blank'); } }
+    else if(a==='split')splitWith(id,'v'); else if(a==='splitH')splitWith(id,'h'); else if(a==='close')closeTab(id); else if(a==='others')closeOthers(id); else if(a==='all')closeAll();
+  }));
+}
+function hideCtx(){ $('#ctxmenu').style.display='none'; }
+
+/* ---------- toolbar ---------- */
+function refreshTab(id){ const f=frames[id]; if(f){ frameLoading.add(id); frameError.delete(id); updateOverlays(); f.src=f.src; toast('הלשונית רועננה'); } }
+function refreshActive(){ if(activeId)refreshTab(activeId); }
+function popoutActive(){ const s=byId(activeId); if(!s)return; if(isExt(s))openExternal(s.id); else window.open(s.url,'_blank'); }
+function toggleZen(){ if(!activeId&&!document.body.classList.contains('zen'))return; document.body.classList.toggle('zen'); const on=document.body.classList.contains('zen'); $('#zenExit').style.display=on?'inline-flex':'none'; $('#btnZen').classList.toggle('on',on); }
+
+/* ---------- status ---------- */
+const statusMap={};
+function setStatus(id,st){ statusMap[id]=st; updateStatusDots(); }
+function updateStatusDots(){ $$('#nav .nav-item').forEach(it=>{ const d=it.querySelector('.sdot'); if(d)d.className='sdot '+dotClass(it.dataset.id); }); }
+async function checkStatus(){
+  await Promise.all(SYS.map(async s=>{ if(isExt(s))return; /* אתר חיצוני: אי אפשר לבדוק מהדפדפן (CORS) — הסטטוס הוא פתוח/סגור של החלון */ if(frames[s.id]&&!frameLoading.has(s.id)&&statusMap[s.id]==='ok')return; try{ const r=await fetch(s.url,{method:'GET',cache:'no-store'}); statusMap[s.id]=r.ok?'ok':'missing'; }catch(e){ if(statusMap[s.id]!=='ok')statusMap[s.id]='unknown'; } }));
+  updateStatusDots();
+}
+window.checkStatus=checkStatus;
+
+/* ---------- persistence (tabs) ---------- */
+function saveTabs(){ localStorage.setItem(K_TABS,JSON.stringify({open:openTabs,active:activeId})); }
+function restoreTabs(){
+  let st; try{st=JSON.parse(localStorage.getItem(K_TABS));}catch(e){}
+  if(!st||!Array.isArray(st.open)){ showDashboard(); return; }
+  /* מערכת חיצונית משוחזרת כלשונית בלבד — חלון נפתח רק בלחיצה (חסימת חלונות קופצים) */
+  st.open.forEach(id=>{ const s=byId(id); if(!s)return; if(isExt(s)){ if(!openTabs.includes(id))openTabs.push(id); } else if(!frames[id]){ makeFrame(id,s.url); openTabs.push(id); } });
+  if(st.active&&openTabs.includes(st.active)) switchTab(st.active);
+  else if(openTabs.length) switchTab(openTabs[openTabs.length-1]);
+  else showDashboard();
+}
+
+/* ---------- dashboard ---------- */
+function renderDashboard(){
+  const dash=$('#dash');
+  if(!SYS.length){ dash.innerHTML='<div class="dash-empty">'+icon('layer-group')+'אין מערכות מוגדרות. לחץ "ניהול מערכות" כדי להוסיף.</div>'; return; }
+  const catCount=new Set(SYS.map(s=>s.category||'כללי')).size;
+  const hour=new Date().getHours(); const greet=hour<12?'בוקר טוב':hour<18?'צהריים טובים':'ערב טוב';
+  let html='<div class="dash-hero"><h1>'+greet+', ברוך הבא ל<span>פורטל המערכות</span></h1><p>בחר מערכת מהסרגל או מהכרטיסיות. לשוניות פתוחות נשמרות ואינן נטענות מחדש במעבר ביניהן.</p><div class="dash-stats"><div class="stat"><div class="n">'+SYS.length+'</div><div class="l">מערכות</div></div><div class="stat"><div class="n">'+catCount+'</div><div class="l">קטגוריות</div></div><div class="stat"><div class="n">'+openTabs.length+'</div><div class="l">לשוניות פתוחות</div></div></div></div>';
+  for(const [cat,items] of getGroups()){
+    html+='<div class="dash-cat" data-cat="'+escAttr(cat)+'"><h3 draggable="true" title="גרור לשינוי סדר הקבוצות">'+icon('grip','drag-h')+esc(cat)+'</h3><div class="cards">'+items.map(s=>
+      '<div class="card" data-id="'+s.id+'" draggable="true"><div class="cicon">'+icon(s.icon)+'</div><div class="cname">'+esc(s.name)+'</div><div class="cmeta">'+icon('folder')+' '+esc(cat)+(isExt(s)?' · '+icon('up-right-from-square')+' חלון נפרד':'')+'</div><div class="go">'+icon('arrow-left')+' פתח</div></div>'
+    ).join('')+'</div></div>';
+  }
+  dash.innerHTML=html;
+  $$('#dash .card').forEach(c=>{ const id=c.dataset.id; let moved=false;
+    c.addEventListener('click',()=>{ if(!moved)openSystem(id); });
+    c.addEventListener('dragstart',e=>{ dragSysId=id; dragCat=null; dragging=true; moved=false; try{e.dataTransfer.effectAllowed='move';}catch(_){}});
+    c.addEventListener('dragend',()=>{ if(dragSysId!==null){dragSysId=null;dragging=false;persistSysOrder();} });
+    c.addEventListener('dragover',e=>{ if(dragSysId!==null&&dragSysId!==id){ e.preventDefault(); moved=true; dragReorderSys(id);} });
+  });
+  $$('#dash .dash-cat h3').forEach(h=>{ const cat=h.parentElement.dataset.cat;
+    h.addEventListener('dragstart',e=>{ dragCat=cat; dragSysId=null; dragging=true; try{e.dataTransfer.effectAllowed='move';}catch(_){}});
+    h.addEventListener('dragend',()=>{ if(dragCat!==null){dragCat=null;dragging=false;persistCatOrder();} });
+    h.addEventListener('dragover',e=>{ if(dragCat!==null){ e.preventDefault(); dragReorderCat(cat);} });
+  });
+}
+
+/* ---------- manage modal ---------- */
+function genId(){ let n; do{ n='sys_'+Math.random().toString(36).slice(2,8); }while(byId(n)); return n; }
+function openManage(){ editingId=null; renderManage(); $('#ovManage').classList.add('open'); }
+function renderManage(showForm,formData){
+  const b=$('#manageBody');
+  let html='';
+  if(!showForm){
+    html+='<div class="check-bar"><button class="btn btn-line" id="btnCheck">'+icon('rotate-right')+' בדוק סטטוס מערכות</button></div>';
+    html+=SYS.map(s=>'<div class="sys-row"><div class="sr-ic">'+icon(s.icon)+'</div><div class="sr-info"><div class="sr-name"><span class="sdot '+dotClass(s.id)+'" style="display:inline-block;margin-inline-end:7px"></span>'+esc(s.name)+'</div><div class="sr-meta">'+esc(s.category||'כללי')+' · '+(isExt(s)?'חלון נפרד · ':'')+esc(s.url)+'</div></div><div class="sr-act"><button class="mini" data-edit="'+s.id+'" title="עריכה">'+icon('pen')+'</button><button class="mini del" data-del="'+s.id+'" title="מחיקה">'+icon('trash')+'</button></div></div>').join('');
+    html+='<button class="add-row" id="btnAddNew">'+icon('plus')+' הוספת מערכת חדשה</button>';
+    b.innerHTML=html;
+    $('#btnCheck').addEventListener('click',async()=>{ $('#btnCheck').textContent='בודק…'; await checkStatus(); renderManage(); });
+    $('#btnAddNew').addEventListener('click',()=>{editingId=null;renderManage(true,{name:'',category:'',url:'',icon:'window-maximize'});});
+    $$('#manageBody [data-edit]').forEach(x=>x.addEventListener('click',()=>{const s=byId(x.dataset.edit);editingId=s.id;renderManage(true,{...s});}));
+    $$('#manageBody [data-del]').forEach(x=>x.addEventListener('click',async()=>{const s=byId(x.dataset.del);if(s&&confirm('למחוק את "'+s.name+'"?')){await removeSystem(s.id);renderManage();}}));
+  } else {
+    const d=formData; const isEdit=!!editingId;
+    const cats=[...new Set(SYS.map(s=>s.category||'כללי'))];
+    html='<div class="frm"><div class="frm-title">'+(isEdit?'עריכת מערכת':'מערכת חדשה')+'</div><div class="frm-grid">'
+      +'<div class="fld"><label>שם לתצוגה</label><input id="f_name" value="'+escAttr(d.name)+'" placeholder="מערכת דוחות"></div>'
+      +'<div class="fld"><label>קטגוריה</label><input id="f_cat" list="catlist" value="'+escAttr(d.category)+'" placeholder="פיננסים"><datalist id="catlist">'+cats.map(c=>'<option value="'+escAttr(c)+'">').join('')+'</datalist></div>'
+      +'<div class="fld full"><label>נתיב / כתובת הקובץ</label><div style="display:flex;gap:9px;align-items:center"><input id="f_url" value="'+escAttr(d.url)+'" placeholder="claims-dashboard.html או נתיב/כתובת מלאים" style="flex:1"><button type="button" class="btn btn-line" id="f_pick">'+icon('folder')+' בחר…</button></div><input type="file" id="f_file" accept=".html,.htm" style="display:none"><div style="font-size:11px;color:var(--faint);margin-top:5px">בחר קובץ מתוך ספריית האב והנתיב יתמלא אוטומטית (בפעם הראשונה תתבקש לבחור את ספריית האב). אפשר גם להדביק נתיב/כתובת מלאים.</div></div>'
+      +'<div class="fld full"><label class="chk" style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--ink2);font-weight:500"><input type="checkbox" id="f_ext" style="width:auto;margin:0"'+((typeof d.external==='boolean'?d.external:looksExternal(d.url))?' checked':'')+'> פתח בחלון נפרד (לאתרים חיצוניים שחוסמים הטמעה, כמו monday)</label></div>'
+      +'<div class="fld full"><label>אייקון</label><div class="icon-pick" id="iconPick">'+PICK.map(k=>'<button class="ip-btn'+(k===(String(d.icon||'').replace(/^fa-/,''))?' sel':'')+'" data-ic="'+k+'" title="'+k+'">'+icon(k)+'</button>').join('')+'</div></div>'
+      +'</div><div class="err" id="f_err"></div><div class="frm-act"><button class="btn btn-primary" id="f_save">'+icon('plus')+' '+(isEdit?'שמירת שינויים':'הוספה')+'</button><button class="btn btn-line" id="f_cancel">ביטול</button></div></div>';
+    b.innerHTML=html;
+    let selIcon=String(d.icon||'window-maximize').replace(/^fa-/,'');
+    $$('#iconPick .ip-btn').forEach(x=>x.addEventListener('click',()=>{selIcon=x.dataset.ic;$$('#iconPick .ip-btn').forEach(y=>y.classList.remove('sel'));x.classList.add('sel');}));
+    let extTouched=(typeof d.external==='boolean'); /* אם המשתמש לא נגע בתיבה — היא עוקבת אחרי הכתובת (https חיצונית = חלון נפרד) */
+    const syncExt=()=>{ if(!extTouched)$('#f_ext').checked=looksExternal(normUrl($('#f_url').value)); };
+    $('#f_ext').addEventListener('change',()=>{ extTouched=true; });
+    $('#f_url').addEventListener('input',syncExt);
+    $('#f_pick').addEventListener('click',async()=>{ if(window.showDirectoryPicker&&FS_OK){ const r=await pickSystemFile(); if(r){ $('#f_url').value=r.url; syncExt(); } } else $('#f_file').click(); });
+    $('#f_file').addEventListener('change',e=>{ const f=e.target.files&&e.target.files[0]; if(f)$('#f_url').value=f.name; });
+    $('#f_cancel').addEventListener('click',()=>renderManage());
+    $('#f_save').addEventListener('click',async()=>{
+      const name=$('#f_name').value.trim(), cat=$('#f_cat').value.trim()||'כללי', url=normUrl($('#f_url').value);
+      const err=$('#f_err');
+      if(!name){err.textContent='חובה להזין שם';return;}
+      if(!url){err.textContent='יש לבחור קובץ או להזין נתיב';return;}
+      const external=$('#f_ext').checked;
+      if(isEdit){ await editSystem(editingId,{name,category:cat,url,icon:selIcon,external}); toast('המערכת עודכנה'); editingId=null; renderManage(); }
+      else{ await addSystem({id:genId(),name,category:cat,url,icon:selIcon,external}); toast('נוספה מערכת: '+name); renderManage(); }
+    });
+  }
+}
+
+/* ---------- utils ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function escAttr(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- init ---------- */
+async function init(){
+  // inject static icons
+  $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
+  await loadSystems();
+  applyBg();
+  renderSidebar(); renderDashboard(); renderTabs();
+  restoreTabs();
+  if(configHandle)startConfigPoll();
+  updateCfgStatus(); armAutoReconnect();
+  $('#btnCfgReconnect').addEventListener('click',reconnectConfig);
+  window.addEventListener('focus',pollConfigOnce); /* חזרה לחלון = בדיקת סנכרון מיידית */
+  $('#search').addEventListener('input',renderSidebar);
+  $('#btnManage').addEventListener('click',openManage);
+  $('#btnSettings').addEventListener('click',openSettings);
+  $('#collapseBtn').innerHTML=icon('angles-right');
+  $('#collapseBtn').addEventListener('click',()=>{ document.body.classList.toggle('collapsed'); const c=document.body.classList.contains('collapsed'); $('#collapseBtn').innerHTML=icon(c?'angles-left':'angles-right'); localStorage.setItem('portal_collapsed',c?'1':'0'); setTimeout(fixHeights,240); });
+  if(localStorage.getItem('portal_collapsed')==='1'){ document.body.classList.add('collapsed'); $('#collapseBtn').innerHTML=icon('angles-left'); }
+  $('#btnHome').addEventListener('click',showDashboard);
+  $('#logoBtn').addEventListener('click',showDashboard);
+  $('#btnRefresh').addEventListener('click',refreshActive);
+  $('#btnPopout').addEventListener('click',popoutActive);
+  $('#btnCloseAll').addEventListener('click',()=>{ if(openTabs.length&&confirm('לסגור את כל הלשוניות?'))closeAll(); });
+  $('#veIc').innerHTML=icon('warn');
+  $('#ecOpen').addEventListener('click',()=>{ if(activeId&&isExt(activeId))openExternal(activeId); });
+  $('#ecClose').addEventListener('click',()=>{ if(activeId&&isExt(activeId))closeExternalWindow(activeId); });
+  $('#veRetry').innerHTML=icon('rotate-right')+' נסה שוב'; $('#veRetry').addEventListener('click',()=>{ if(activeId)refreshTab(activeId); });
+  $('#vePop').innerHTML=icon('up-right-from-square')+' פתח בחלון חדש'; $('#vePop').addEventListener('click',popoutActive);
+  (function(){ const div=$('#splitDivider'), vp=$('#viewport'); let dragging=false;
+    div.addEventListener('mousedown',e=>{ e.preventDefault(); dragging=true; vp.classList.add('resizing'); });
+    document.addEventListener('mousemove',e=>{ if(!dragging)return; const r=vp.getBoundingClientRect(); const ratio=splitDir==='h'?(e.clientY-r.top)/r.height:(e.clientX-r.left)/r.width; splitRatio=Math.max(0.15,Math.min(0.85,ratio)); applySplitSizes(); });
+    document.addEventListener('mouseup',()=>{ if(dragging){ dragging=false; vp.classList.remove('resizing'); localStorage.setItem('portal_split_ratio',splitRatio.toFixed(3)); } });
+  })();
+  $('#btnSplit').addEventListener('click',()=>toggleSplit('v'));
+  $('#btnSplitH').addEventListener('click',()=>toggleSplit('h'));
+  $('#btnZen').addEventListener('click',toggleZen);
+  $('#zenExit').innerHTML=icon('xmark')+' יציאה ממסך מלא';
+  $('#zenExit').addEventListener('click',toggleZen);
+  document.addEventListener('click',e=>{ if($('#ctxmenu').style.display==='block'&&!e.target.closest('#ctxmenu'))hideCtx(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ hideCtx(); if(document.body.classList.contains('zen'))toggleZen(); } });
+  window.addEventListener('resize',hideCtx);
+  $$('[data-close]').forEach(x=>x.addEventListener('click',()=>{const o=x.closest('.overlay'); if(o)o.classList.remove('open');}));
+  $$('.overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o)o.classList.remove('open'); }));
+  checkStatus();
+}
+window.startPortal=init;
+</script>
+<script>
+/* ====== הגדרות Supabase — הדבק כאן את הערכים מ-Project Settings → API ====== */
+const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdkcXZtZ2t5eHZ5aWZocmZhcWdvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTkxMjAsImV4cCI6MjExMjAzNTEyMH0.3_kmjAKzXVu5miBGLnWV_kwwMcaswn2Nzq1JjPYP4FA';
+/* ======================================================================== */
+(function(){
+  const gate=document.getElementById('authGate'), form=document.getElementById('authForm');
+  const err=document.getElementById('agErr'), btn=document.getElementById('agBtn');
+  let started=false;
+  if(!window.supabase || /PASTE_/.test(SUPABASE_URL+SUPABASE_ANON_KEY)){
+    err.textContent='יש להגדיר SUPABASE_URL ו-SUPABASE_ANON_KEY בקוד.'; btn.disabled=true; return;
+  }
+  const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+  window.sb=sb;
+  function apply(session){
+    if(session){ gate.style.display='none'; if(!started){ started=true; window.startPortal(); } }
+    else if(started){ location.reload(); }
+    else { gate.style.display='flex'; }
+  }
+  sb.auth.getSession().then(r=>apply(r.data&&r.data.session));
+  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_OUT')apply(null); else if(session)apply(session); });
+  form.addEventListener('submit',async e=>{
+    e.preventDefault(); err.textContent=''; btn.disabled=true; btn.textContent='מתחבר...';
+    const {error}=await sb.auth.signInWithPassword({email:document.getElementById('agEmail').value.trim(),password:document.getElementById('agPass').value});
+    btn.disabled=false; btn.textContent='התחברות';
+    if(error) err.textContent=/invalid/i.test(error.message)?'אימייל או סיסמה שגויים':'שגיאת התחברות: '+error.message;
+  });
+  document.getElementById('btnLogout').addEventListener('click',()=>sb.auth.signOut());
+})();
+</script>
+</body>
+</html>
