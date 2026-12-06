@@ -131,6 +131,8 @@ body.collapsed .item-name,body.collapsed .odot{display:none}
 .cfg-pill{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:9px;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);white-space:nowrap;max-width:230px;overflow:hidden;cursor:default}
 .cfg-pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:0 0 auto}
 .cfg-pill .txt{overflow:hidden;text-overflow:ellipsis}
+/* סנכרון קובץ הגדרות מקומי — לא בשימוש (המערכות בענן). מוסתר; להחזרה: למחוק את השורה הבאה */
+#cfgStatus,#btnCfgReconnect{display:none!important}
 .cfg-pill.ok{color:var(--ink2)} .cfg-pill.ok .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.18)}
 .cfg-pill.warn{color:var(--warn)} .cfg-pill.warn .dot{background:var(--warn)}
 .cfg-pill.bad{color:var(--bad)} .cfg-pill.bad .dot{background:var(--bad)}
