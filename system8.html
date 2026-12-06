@@ -63,9 +63,9 @@ const SHARED_TABLE = 'system8_data', ATT_BUCKET = 'ar-attachments';
     if(!ok) return false;
     return window.sb.rpc('sys_level',{p_key:key}).then(function(r){
       var lvl=(r&&!r.error&&typeof r.data==='number')?r.data:0;
-      window.SYS_LEVEL=lvl;
+      if(lvl>1&&/[?&]ro=1/.test(location.search))lvl=1; window.SYS_LEVEL=lvl;
       if(lvl<1){ deny(); return false; }
-      if(lvl<2) readOnly(window.sb);
+      if(lvl<2){ readOnly(window.sb); var sc=document.createElement('script'); sc.src='ro-lock.js'; document.head.appendChild(sc); }
       show(); return true;
     }).catch(function(){ deny(); return false; });
   });

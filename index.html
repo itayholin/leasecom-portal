@@ -278,7 +278,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
   <aside class="sidebar">
     <div class="side-head">
       <div class="logo" id="logoBtn" data-icon="layer-group" style="cursor:pointer" title="מסך הבית"></div>
-      <div class="side-head-txt"><b>פורטל מערכות</b><span>מרכז בקרה</span></div>
+      <div class="side-head-txt"><b>פורטל מערכות</b><span>מרכז בקרה</span><span id="whoami" dir="ltr" style="display:block;font-size:10.5px;opacity:.7;margin-top:2px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right"></span></div>
       <button class="collapse-btn" id="collapseBtn" title="מזעור / הרחבה"></button>
     </div>
     <div class="search-wrap"><span class="mag" data-icon="magnifying-glass"></span><input id="search" placeholder="חיפוש מערכת..."></div>
@@ -1126,6 +1126,7 @@ async function init(){
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   await loadSystems();
   await loadAccess(); applyAccess();
+  $('#whoami').textContent=ACCESS.email||''; $('#whoami').title=ACCESS.email||'';
   try{ const gu=await sb.auth.getUser(); const um=gu.data&&gu.data.user&&gu.data.user.user_metadata;
     if(um&&um.must_change_password){ $('#pwNew1').value=''; $('#pwNew2').value=''; $('#pwMsg').textContent=''; $('#ovPw .mt').textContent='בחירת סיסמה אישית'; $('#pwMsg').insertAdjacentHTML('beforebegin','<div style="font-size:13px;color:var(--ink2)">התחברת עם סיסמה ראשונית שנמסרה לך. בחר/י סיסמה אישית כדי להמשיך.</div>'); $('#ovPw').classList.add('open','forced'); } }catch(e){}
   applyBg();
