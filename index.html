@@ -1050,6 +1050,13 @@ function applyAccess(){
   ensureCats();
   $('#btnManage').style.display='none'; $('#btnSettings').style.display='none';
 }
+async function adminCall(body){
+  const r=await sb.functions.invoke('portal-admin',{body});
+  if(r.error){ let m=r.error.message; try{ const j=await r.error.context.json(); if(j&&j.error)m=j.error; }catch(e){} return {error:{message:m}}; }
+  if(r.data&&r.data.error) return {error:{message:r.data.error}};
+  return {data:r.data};
+}
+function genPass(){ const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a=new Uint32Array(12); crypto.getRandomValues(a); return Array.from(a,x=>c[x%c.length]).join(''); }
 let permsSel=null;
 async function openPerms(){ $('#ovPerms').classList.add('open'); await renderPerms(); }
 async function renderPerms(){
@@ -1063,14 +1070,35 @@ async function renderPerms(){
   const mine=perms[u.user_id]||{}, self=u.user_id===ACCESS.uid;
   const sel=(key)=>'<select data-k="'+escAttr(key)+'" '+(u.is_admin?'disabled':'')+' style="padding:6px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)">'+
     [['','אין גישה'],['read','קריאה בלבד'],['write','קריאה וכתיבה']].map(o=>'<option value="'+o[0]+'"'+((u.is_admin?'write':(mine[key]||''))===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
-  let h='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="font-weight:600">משתמש:</label><select id="permUser" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);min-width:240px">'+
+  const inp='padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)';
+  let h='<details id="newUserBox" style="margin-bottom:16px;border:1px solid var(--line2);border-radius:11px;padding:10px 14px"><summary style="cursor:pointer;font-weight:700">➕ הקמת משתמש חדש</summary><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">'+
+    '<input id="nuEmail" type="email" placeholder="אימייל" dir="ltr" style="'+inp+';min-width:220px">'+
+    '<input id="nuPass" type="text" placeholder="סיסמה (8 תווים לפחות)" dir="ltr" style="'+inp+';min-width:170px"><button class="btn btn-line" id="nuGen" type="button">צור סיסמה</button>'+
+    '<select id="nuLevel" style="'+inp+'"><option value="">ללא גישה למערכות</option><option value="read">קריאה בכל המערכות</option><option value="write">כתיבה בכל המערכות</option></select>'+
+    '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nuAdmin"> מנהל</label>'+
+    '<button class="btn btn-primary" id="nuCreate" type="button">צור משתמש</button></div><div id="nuMsg" style="margin-top:10px;font-size:13px"></div></details>'+
+    '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="font-weight:600">משתמש:</label><select id="permUser" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);min-width:240px">'+
     users.map(x=>'<option value="'+x.user_id+'"'+(x.user_id===permsSel?' selected':'')+'>'+esc(x.email||x.user_id)+(x.is_admin?' (מנהל)':'')+'</option>').join('')+'</select>'+
     '<label style="display:flex;gap:6px;align-items:center;margin-inline-start:auto"><input type="checkbox" id="permAdmin" '+(u.is_admin?'checked':'')+(self?' disabled':'')+'> מנהל מערכת (גישת כתיבה לכל המערכות + ניהול הרשאות)</label></div>';
   h+='<div style="display:flex;gap:8px;margin-bottom:10px"><span style="align-self:center;color:var(--muted)">הגדר את כל המערכות:</span><button class="btn btn-line" data-all="write" '+(u.is_admin?'disabled':'')+'>כתיבה</button><button class="btn btn-line" data-all="read" '+(u.is_admin?'disabled':'')+'>קריאה</button><button class="btn btn-line" data-all="" '+(u.is_admin?'disabled':'')+'>ללא גישה</button></div>';
   h+=SYS.map(s=>{ const k=permKey(s); return '<div class="sys-row"><div class="sr-ic">'+icon(s.icon)+'</div><div class="sr-info"><div class="sr-name">'+esc(s.name)+'</div><div class="sr-meta">'+esc(s.category||'כללי')+' · '+esc(k)+'</div></div><div class="sr-act">'+sel(k)+'</div></div>'; }).join('');
-  h+='<p style="color:var(--muted);font-size:12.5px;margin-top:12px">משתמש חדש נוצר ב-Supabase (Authentication ← Add user) ומופיע כאן אוטומטית ללא גישה. ההרשאות נאכפות בשרת — לא רק בתצוגה.</p>';
+  h+='<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-line" id="puReset" type="button">איפוס סיסמה למשתמש</button>'+(self?'':'<button class="btn btn-line" id="puDel" type="button" style="color:#f87171">מחיקת משתמש</button>')+'</div>';
+  h+='<p style="color:var(--muted);font-size:12.5px;margin-top:12px">ההרשאות נאכפות בשרת — לא רק בתצוגה. משתמש חדש מקבל גישה רק למה שהגדרת לו.</p>';
   b.innerHTML=h;
   $('#permUser').addEventListener('change',e=>{ permsSel=e.target.value; renderPerms(); });
+  $('#nuGen').addEventListener('click',()=>{ $('#nuPass').value=genPass(); });
+  $('#nuCreate').addEventListener('click',async()=>{
+    const email=$('#nuEmail').value.trim(), password=$('#nuPass').value, lvl=$('#nuLevel').value, msg=$('#nuMsg');
+    if(!email||password.length<8){ msg.textContent='יש להזין אימייל וסיסמה של 8 תווים לפחות'; return; }
+    msg.textContent='יוצר…'; const perms={}; if(lvl) SYS.forEach(s=>{ perms[permKey(s)]=lvl; });
+    const r=await adminCall({action:'create',email,password,perms,is_admin:$('#nuAdmin').checked});
+    if(r.error){ msg.textContent='שגיאה: '+r.error.message; return; }
+    permsSel=r.data.user_id; await renderPerms();
+    const m2=$('#permsBody').querySelector('#nuMsg'); const bx=$('#newUserBox'); if(bx)bx.open=true;
+    if(m2) m2.innerHTML='✅ המשתמש <b dir="ltr">'+esc(email)+'</b> נוצר. סיסמה: <b dir="ltr" style="user-select:all">'+esc(password)+'</b> — מסור אותה למשתמש (לא תוצג שוב).';
+  });
+  const pr2=$('#puReset'); if(pr2) pr2.addEventListener('click',async()=>{ const p=prompt('סיסמה חדשה ל-'+u.email+' (8 תווים לפחות):',genPass()); if(!p)return; const r=await adminCall({action:'reset_password',user_id:u.user_id,password:p}); toast(r.error?('שגיאה: '+r.error.message):'הסיסמה עודכנה'); });
+  const pd=$('#puDel'); if(pd) pd.addEventListener('click',async()=>{ if(!confirm('למחוק לצמיתות את המשתמש '+u.email+'?'))return; const r=await adminCall({action:'delete',user_id:u.user_id}); if(r.error){ toast('שגיאה: '+r.error.message); return; } permsSel=null; toast('המשתמש נמחק'); renderPerms(); });
   const adm=$('#permAdmin'); if(adm) adm.addEventListener('change',async e=>{ const r=await sb.from('portal_profiles').update({is_admin:e.target.checked}).eq('user_id',u.user_id); if(r.error){ toast('שגיאה: '+r.error.message); } else toast('עודכן'); renderPerms(); });
   b.querySelectorAll('select[data-k]').forEach(x=>x.addEventListener('change',async()=>{ const r=await setLevel(u.user_id,x.dataset.k,x.value); if(r&&r.error)toast('שגיאה: '+r.error.message); else toast('נשמר'); }));
   b.querySelectorAll('[data-all]').forEach(x=>x.addEventListener('click',async()=>{ for(const s of SYS){ await setLevel(u.user_id,permKey(s),x.dataset.all); } toast('עודכן'); renderPerms(); }));
