@@ -107,6 +107,7 @@ body.collapsed .item-name,body.collapsed .odot{display:none}
 .dash-hero h1{font-size:27px;margin:0 0 6px;font-weight:800;letter-spacing:.2px}
 .dash-hero h1 span{background:var(--accent-grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .dash-hero p{margin:0;color:var(--muted);font-size:14px}
+.dash-hero p.dash-quote{font-size:16px;font-style:italic;color:var(--accent2);margin:2px 0 12px}
 .dash-stats{display:flex;gap:14px;margin:22px 0 30px;flex-wrap:wrap}
 .stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 20px;min-width:130px}
 .stat .n{font-size:24px;font-weight:800;color:var(--accent2)}
@@ -285,7 +286,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
     </div>
     <div class="search-wrap"><span class="mag" data-icon="magnifying-glass"></span><input id="search" placeholder="חיפוש מערכת..."></div>
     <div class="manage-wrap"><button class="manage-btn" id="btnManage"><span class="ic-slot" data-icon="window-maximize"></span> ניהול מערכות</button><button class="manage-btn" id="btnSettings" style="margin-top:6px"><span class="ic-slot" data-icon="gear"></span> הגדרות</button></div>
-    <div class="manage-wrap" style="padding-top:0"><button class="manage-btn" id="btnPerms" style="display:none"><span class="ic-slot" data-icon="shield"></span> הרשאות משתמשים</button></div>
+    <div class="manage-wrap" style="padding-top:0"><button class="manage-btn" id="btnPerms" style="display:none"><span class="ic-slot" data-icon="shield"></span> ניהול משתמשים</button></div>
     <nav class="nav" id="nav"></nav>
   </aside>
 
@@ -333,7 +334,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
 </div></div>
 
 <!-- PERMISSIONS MODAL -->
-<div class="overlay" id="ovPerms"><div class="modal" style="max-width:820px"><div class="modal-h"><span class="ic-slot" data-icon="shield" style="font-size:18px;color:var(--accent2)"></span><span class="mt">הרשאות משתמשים</span><button class="x" data-close data-icon="xmark"></button></div>
+<div class="overlay" id="ovPerms"><div class="modal" style="max-width:820px"><div class="modal-h"><span class="ic-slot" data-icon="shield" style="font-size:18px;color:var(--accent2)"></span><span class="mt">ניהול משתמשים</span><button class="x" data-close data-icon="xmark"></button></div>
   <div class="modal-b" id="permsBody"></div>
 </div></div>
 
@@ -968,13 +969,16 @@ function restoreTabs(){
   else showDashboard();
 }
 
+/* ---------- ברכה + משפט מוטיבציה יומי ---------- */
+const DAILY_QUOTES=["כל יום הוא הזדמנות חדשה להיות טוב יותר מאתמול.","צעד קטן בכל יום מוביל למרחקים גדולים.","הצלחה היא סכום של מאמצים קטנים שחוזרים על עצמם יום אחרי יום.","מי שמתמיד – מגיע.","התחלה טובה היא חצי מהעבודה.","אל תחכה להזדמנות – צור אותה.","העבודה בצוות הופכת משימות גדולות לקלות.","כל אתגר הוא שיעור שמחכה שנלמד אותו.","מה שחשוב באמת הוא לא כמה מהר, אלא שממשיכים ללכת.","היום הוא היום המושלם להתחיל משהו חדש.","מקצועיות נמדדת בפרטים הקטנים.","שאפתנות בלי עשייה היא רק חלום; עשייה בלי חלום היא רק שגרה.","כשעושים את מה שאוהבים, העבודה הופכת למשחק.","טעויות הן הוכחה שמנסים.","אופטימיות היא הכוח שמקדם אותנו קדימה.","חיוך אחד בבוקר משנה את כל היום – שלך ושל סביבתך.","אין קיצורי דרך למקום שכדאי להגיע אליו.","ההצלחה של הצוות היא ההצלחה של כולנו.","מי שנותן את המיטב, אף פעם לא מתחרט.","כל משימה שהושלמה היא ניצחון קטן – תחגגו אותם.","אמונה ביכולת שלך היא חצי מהדרך.","היום שלך מתחיל עכשיו – תן לו משמעות.","דיוק, סבלנות ויסודיות – שלושה סודות להצלחה.","גדולים נמדדים בהתמדה ולא במהירות.","עזרה לעמית היא השקעה שחוזרת אלייך.","כשהדרך קשה, זה סימן שמטפסים.","תן את המיטב היום, ומחר תודה לעצמך.","שינוי מתחיל ברצון להשתפר.","מי שלומד כל יום, לא נשאר במקום.","עבודה טובה היא כזו שאפשר להיות גאים בה.","הזמן הטוב ביותר לנטוע עץ היה לפני עשרים שנה, השני הכי טוב הוא עכשיו.","אל תספור את הימים – תגרום לימים להיספר.","אנשים מצליחים לא מוותרים כשקשה, הם מתאמצים יותר.","תכנון טוב היום חוסך שעות עבודה מחר.","סדר בעבודה הוא סדר בראש.","הקשבה היא הכישרון הכי מוערך בצוות.","התלהבות היא מדבקת – תדביק את כולם.","מי שמחפש פתרונות, מוצא אותם; מי שמחפש תירוצים, מוצא גם אותם.","האתגרים של היום הם הניסיון של מחר.","שיתוף פעולה מכפיל את הכוח.","לא צריך להיות מושלם, צריך להמשיך להשתפר.","גם יום קשה נגמר, וההישגים נשארים.","כל מספר שמסתדר נכון מספר סיפור של עבודה מסודרת.","התמקד במה שאפשר לעשות, ותעשה אותו מצוין.","הצלחה אמיתית היא להרגיש טוב עם מה שעשית בסוף היום.","בעולם של שינויים מהירים, הסקרנות היא הכוח הגדול ביותר.","מילה טובה עולה מעט ושווה המון.","כשמתחילים את היום בכוונה טובה, הוא נגמר בהישג טוב.","מי שמאמין שאפשר, כבר עשה חצי מהעבודה.","קפה טוב, צוות טוב ויום טוב – מה עוד צריך?","הרגעים הקטנים של סיפוק הם שמרכיבים קריירה גדולה.","לטעות זה אנושי, ללמוד מהטעות זה מקצועי.","המשימה הכי קשה היא זו שלא התחלת – תתחיל עכשיו.","אנחנו לא בונים רק תוצאות, אנחנו בונים גם יחסים.","יום עבודה מוצלח הוא יום שבו עזרת למישהו.","המשך כך – אתה עושה הבדל גדול ממה שנדמה לך.","הערכה לעמיתים מתחילה בלומר תודה.","עקביות מנצחת כישרון כשהכישרון לא עקבי.","כל סוף חודש הוא תוצאה של הרבה ימים טובים.","היום הזה לא יחזור – תן לו את הכי טוב שלך.","עם שקט, סדר ונחישות מגיעים רחוק.","כוחה של קבוצה במי שמאמין בכל אחד מחבריה.","מחר הוא תוצאה של מה שתעשה היום.","קבוצת ליס קום – כל יום מחדש, יחד קדימה."];
+function dailyQuote(){ const d=new Date(); const day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000); return DAILY_QUOTES[day%DAILY_QUOTES.length]; }
 /* ---------- dashboard ---------- */
 function renderDashboard(){
   const dash=$('#dash');
   if(!SYS.length){ dash.innerHTML='<div class="dash-empty">'+icon('layer-group')+'אין מערכות מוגדרות. לחץ "ניהול מערכות" כדי להוסיף.</div>'; return; }
   const catCount=new Set(SYS.map(s=>s.category||'כללי')).size;
-  const hour=new Date().getHours(); const greet=hour<12?'בוקר טוב':hour<18?'צהריים טובים':'ערב טוב';
-  let html='<div class="dash-hero"><h1>'+greet+', ברוך הבא ל<span>פורטל המערכות</span></h1><p>בחר מערכת מהסרגל או מהכרטיסיות. לשוניות פתוחות נשמרות ואינן נטענות מחדש במעבר ביניהן.</p><div class="dash-stats"><div class="stat"><div class="n">'+SYS.length+'</div><div class="l">מערכות</div></div><div class="stat"><div class="n">'+catCount+'</div><div class="l">קטגוריות</div></div><div class="stat"><div class="n">'+openTabs.length+'</div><div class="l">לשוניות פתוחות</div></div></div></div>';
+  const hour=new Date().getHours(); const greet=hour<12?'בוקר טוב':hour<18?'צהריים טובים':'ערב טוב'; const who=ACCESS.first?(' '+ACCESS.first):'';
+  let html='<div class="dash-hero"><h1>'+greet+esc(who)+', ברוך הבא ל<span>פורטל המערכות של קבוצת ליס קום</span></h1><p class="dash-quote">'+esc(dailyQuote())+'</p><p>בחר מערכת מהסרגל או מהכרטיסיות. לשוניות פתוחות נשמרות ואינן נטענות מחדש במעבר ביניהן.</p><div class="dash-stats"><div class="stat"><div class="n">'+SYS.length+'</div><div class="l">מערכות</div></div><div class="stat"><div class="n">'+catCount+'</div><div class="l">קטגוריות</div></div><div class="stat"><div class="n">'+openTabs.length+'</div><div class="l">לשוניות פתוחות</div></div></div></div>';
   for(const [cat,items] of getGroups()){
     html+='<div class="dash-cat" data-cat="'+escAttr(cat)+'"><h3 draggable="true" title="גרור לשינוי סדר הקבוצות">'+icon('grip','drag-h')+esc(cat)+'</h3><div class="cards">'+items.map(s=>
       '<div class="card" data-id="'+s.id+'" draggable="true"><div class="cicon">'+icon(s.icon)+'</div><div class="cname">'+esc(s.name)+'</div><div class="cmeta">'+icon('folder')+' '+esc(cat)+(isExt(s)?' · '+icon('up-right-from-square')+' חלון נפרד':'')+'</div><div class="go">'+icon('arrow-left')+' פתח</div></div>'
@@ -1072,19 +1076,20 @@ function uiDialog(msg,opts){
 const uiConfirm=(msg,okText)=>uiDialog(msg,{okText});
 const uiPrompt=(msg,value)=>uiDialog(msg,{input:true,value});
 /* ---------- הרשאות משתמשים (שכבות 2+3) ---------- */
-const ACCESS={admin:false,perms:{},uid:null};
+const ACCESS={admin:false,perms:{},uid:null,first:'',last:''};
 function permKey(s){ if(isExt(s)) return s.id; const u=String(s.url||'').split('?')[0].split('#')[0]; return (u.split('/').pop()||'').replace(/\.html?$/i,'')||s.id; }
 async function loadAccess(){
   try{
     const {data}=await sb.auth.getUser(); const uid=data&&data.user&&data.user.id; ACCESS.uid=uid; ACCESS.email=String((data&&data.user&&data.user.email)||'').toLowerCase();
-    const pr=await sb.from('portal_profiles').select('is_admin').eq('user_id',uid).maybeSingle();
+    const pr=await sb.from('portal_profiles').select('is_admin,first_name,last_name').eq('user_id',uid).maybeSingle();
+    ACCESS.first=String((pr.data&&pr.data.first_name)||'').trim(); ACCESS.last=String((pr.data&&pr.data.last_name)||'').trim();
     ACCESS.admin=!!(pr.data&&pr.data.is_admin);
     const pm=await sb.from('portal_permissions').select('system_key,level').eq('user_id',uid);
     ACCESS.perms={}; (pm.data||[]).forEach(p=>{ ACCESS.perms[p.system_key]=p.level; });
   }catch(e){ ACCESS.admin=false; ACCESS.perms={}; }
 }
 function applyAccess(){
-  /* תפריטי הניהול (ניהול מערכות / הגדרות / הרשאות משתמשים) — אך ורק לבעל המערכת */
+  /* תפריטי הניהול (ניהול מערכות / הגדרות / ניהול משתמשים) — אך ורק לבעל המערכת */
   if(ACCESS.admin&&ACCESS.email==='itayholin@gmail.com'){ $('#btnPerms').style.display=''; return; }
   window.__noPersist=true;
   if(!ACCESS.admin) SYS=SYS.filter(s=>ACCESS.perms[permKey(s)]);
@@ -1102,7 +1107,7 @@ let permsSel=null;
 async function openPerms(){ $('#ovPerms').classList.add('open'); await renderPerms(); }
 async function renderPerms(){
   const b=$('#permsBody'); b.innerHTML='<div style="padding:20px;text-align:center">טוען…</div>';
-  const [pr,pm]=await Promise.all([sb.from('portal_profiles').select('user_id,email,is_admin').order('email'),sb.from('portal_permissions').select('user_id,system_key,level')]);
+  const [pr,pm]=await Promise.all([sb.from('portal_profiles').select('user_id,email,is_admin,first_name,last_name').order('email'),sb.from('portal_permissions').select('user_id,system_key,level')]);
   if(pr.error||pm.error){ b.innerHTML='<div style="padding:20px">שגיאה: '+esc((pr.error||pm.error).message)+'</div>'; return; }
   const users=pr.data||[], perms={};
   (pm.data||[]).forEach(p=>{ (perms[p.user_id]=perms[p.user_id]||{})[p.system_key]=p.level; });
@@ -1113,19 +1118,22 @@ async function renderPerms(){
     [['','אין גישה'],['read','קריאה בלבד'],['write','קריאה וכתיבה']].map(o=>'<option value="'+o[0]+'"'+((u.is_admin?'write':(mine[key]||''))===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
   const inp='padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)';
   let h='<details id="newUserBox" style="margin-bottom:16px;border:1px solid var(--line2);border-radius:11px;padding:10px 14px"><summary style="cursor:pointer;font-weight:700">➕ הקמת משתמש חדש</summary><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">'+
+    '<input id="nuFirst" type="text" placeholder="שם פרטי" style="'+inp+';width:130px"><input id="nuLast" type="text" placeholder="שם משפחה" style="'+inp+';width:130px">'+
     '<input id="nuEmail" type="email" placeholder="אימייל" dir="ltr" style="'+inp+';min-width:220px">'+
     '<input id="nuPass" type="text" placeholder="סיסמה (8 תווים לפחות)" dir="ltr" style="'+inp+';min-width:170px"><button class="btn btn-line" id="nuGen" type="button">צור סיסמה</button>'+
     '<select id="nuLevel" style="'+inp+'"><option value="">ללא גישה למערכות</option><option value="read">קריאה בכל המערכות</option><option value="write">כתיבה בכל המערכות</option></select>'+
     '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nuAdmin"> מנהל</label>'+
     '<button class="btn btn-primary" id="nuCreate" type="button">צור משתמש</button></div><div id="nuMsg" style="margin-top:10px;font-size:13px"></div></details>'+
     '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="font-weight:600">משתמש:</label><select id="permUser" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);min-width:240px">'+
-    users.map(x=>'<option value="'+x.user_id+'"'+(x.user_id===permsSel?' selected':'')+'>'+esc(x.email||x.user_id)+(x.is_admin?' (מנהל)':'')+'</option>').join('')+'</select>'+
+    users.map(x=>'<option value="'+x.user_id+'"'+(x.user_id===permsSel?' selected':'')+'>'+esc(((x.first_name||'')+' '+(x.last_name||'')).trim()?(((x.first_name||'')+' '+(x.last_name||'')).trim()+' — '+(x.email||'')):(x.email||x.user_id))+(x.is_admin?' (מנהל)':'')+'</option>').join('')+'</select>'+
     '<label style="display:flex;gap:6px;align-items:center;margin-inline-start:auto"><input type="checkbox" id="permAdmin" '+(u.is_admin?'checked':'')+(self?' disabled':'')+'> מנהל מערכת (גישת כתיבה לכל המערכות + ניהול הרשאות)</label></div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span style="color:var(--muted)">שם:</span><input id="puFirst" placeholder="שם פרטי" value="'+escAttr(u.first_name||'')+'" style="'+inp+';width:130px"><input id="puLast" placeholder="שם משפחה" value="'+escAttr(u.last_name||'')+'" style="'+inp+';width:130px"><button class="btn btn-line" id="puName" type="button">שמור שם</button></div>';
   h+='<div style="display:flex;gap:8px;margin-bottom:10px"><span style="align-self:center;color:var(--muted)">הגדר את כל המערכות:</span><button class="btn btn-line" data-all="write" '+(u.is_admin?'disabled':'')+'>כתיבה</button><button class="btn btn-line" data-all="read" '+(u.is_admin?'disabled':'')+'>קריאה</button><button class="btn btn-line" data-all="" '+(u.is_admin?'disabled':'')+'>ללא גישה</button></div>';
   h+=SYS.map(s=>{ const k=permKey(s); return '<div class="sys-row"><div class="sr-ic">'+icon(s.icon)+'</div><div class="sr-info"><div class="sr-name">'+esc(s.name)+'</div><div class="sr-meta">'+esc(s.category||'כללי')+' · '+esc(k)+'</div></div><div class="sr-act">'+sel(k)+'</div></div>'; }).join('');
   h+='<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button class="btn btn-line" id="puReset" type="button">איפוס סיסמה למשתמש</button>'+(self?'':'<button class="btn btn-line" id="puDel" type="button" style="color:#f87171">מחיקת משתמש</button>')+'</div>';
   h+='<p style="color:var(--muted);font-size:12.5px;margin-top:12px">ההרשאות נאכפות בשרת — לא רק בתצוגה. משתמש חדש מקבל גישה רק למה שהגדרת לו.</p>';
   b.innerHTML=h;
+  $('#puName').addEventListener('click',async()=>{ const f=$('#puFirst').value.trim(), l=$('#puLast').value.trim(); const r=await sb.from('portal_profiles').update({first_name:f||null,last_name:l||null}).eq('user_id',u.user_id); if(r.error){ toast('שגיאה: '+r.error.message); return; } if(u.user_id===ACCESS.uid){ ACCESS.first=f; ACCESS.last=l; renderDashboard(); } toast('השם נשמר'); renderPerms(); });
   $('#permUser').addEventListener('change',e=>{ permsSel=e.target.value; renderPerms(); });
   $('#nuGen').addEventListener('click',()=>{ $('#nuPass').value=genPass(); });
   $('#nuCreate').addEventListener('click',async()=>{
@@ -1134,6 +1142,7 @@ async function renderPerms(){
     msg.textContent='יוצר…'; const perms={}; if(lvl) SYS.forEach(s=>{ perms[permKey(s)]=lvl; });
     const r=await adminCall({action:'create',email,password,perms,is_admin:$('#nuAdmin').checked});
     if(r.error){ msg.textContent='שגיאה: '+r.error.message; return; }
+    await sb.from('portal_profiles').update({first_name:$('#nuFirst').value.trim()||null,last_name:$('#nuLast').value.trim()||null}).eq('user_id',r.data.user_id);
     permsSel=r.data.user_id; await renderPerms();
     const m2=$('#permsBody').querySelector('#nuMsg'); const bx=$('#newUserBox'); if(bx)bx.open=true;
     if(m2) m2.innerHTML='✅ המשתמש <b dir="ltr">'+esc(email)+'</b> נוצר. סיסמה: <b dir="ltr" style="user-select:all">'+esc(password)+'</b> — מסור אותה למשתמש (לא תוצג שוב).';
