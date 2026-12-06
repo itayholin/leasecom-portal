@@ -3,7 +3,7 @@
 <html lang="he" dir="rtl">
 <head>
 <script src="supabase.min.js"></script><script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
-<style id="authHide">html{visibility:hidden}</style>
+<script src="ui-dialog.js"></script><style id="authHide">html{visibility:hidden}</style>
 <script>
 /* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
 const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
@@ -3875,12 +3875,12 @@ function renderCategoryList(host){
     editInput.onkeydown = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') exitEdit(); };
 
     const delBtn = tr.querySelector('[data-act="delete"]');
-    if (!delBtn.disabled) delBtn.onclick = () => {
+    if (!delBtn.disabled) delBtn.onclick = async () => {
       const supCount = db.suppliers.filter(s => s.categoryId === catId).length;
       const msg = supCount
         ? `מחיקת הקטגוריה תעביר ${supCount} ספקים ל"${CONFIG.DEFAULT_CATEGORY}". להמשיך?`
         : 'למחוק את הקטגוריה?';
-      if (!confirm(msg)) return;
+      if (!await uiConfirm(msg)) return;
       try { SupplierAdmin.deleteCategory(catId); UI.toast('warn','הקטגוריה נמחקה'); Router.render(); }
       catch (e) { UI.toast('danger','המחיקה נכשלה', e.message); }
     };
@@ -4075,8 +4075,8 @@ Screens.settings = {
       try { Store.importJson(await f.text()); UI.toast('ok','הנתונים מוזגו'); Router.render(); }
       catch (err) { UI.toast('danger','הייבוא נכשל', err.message); }
     };
-    q('#btnClear').onclick = () => {
-      if (!confirm('פעולה זו תמחק את כל הנתונים במאגר. להמשיך?')) return;
+    q('#btnClear').onclick = async () => {
+      if (!await uiConfirm('פעולה זו תמחק את כל הנתונים במאגר. להמשיך?')) return;
       Store.clearAll(); UI.toast('warn','המאגר רוקן'); Router.render();
     };
   },

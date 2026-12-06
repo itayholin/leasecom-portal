@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <script src="supabase.min.js"></script><script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
-<style id="authHide">html{visibility:hidden}</style>
+<script src="ui-dialog.js"></script><style id="authHide">html{visibility:hidden}</style>
 <script>
 /* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
 const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
@@ -1403,7 +1403,7 @@ function flash(el){ if(!el) return; el.classList.add('show'); setTimeout(()=>el.
 
 /* ============ snapshots ============ */
 function activeSnaps(){ return snaps.filter(s => !s.deleted); }
-function takeSnapshot(){
+async function takeSnapshot(){
   const date = todayStr();
   const snCust = {};
   for (const c of customers) snCust[c.code] = {k:+c.k.toFixed(2), ov:+c.overdue.toFixed(2), nm:c.name};
@@ -1411,7 +1411,7 @@ function takeSnapshot(){
   const sn = {date, ts:new Date().toISOString(), savedAt:new Date().toLocaleString('he-IL'), file:fileMeta?fileMeta.name:'', totals:{k:+t.k.toFixed(2), ov:+t.overdue.toFixed(2), l:+t.l.toFixed(2)}, customers:snCust};
   const exIdx = snaps.findIndex(s=>s.date===date);
   if (exIdx >= 0 && !snaps[exIdx].deleted){
-    if (!confirm('כבר קיימת שמירה לתאריך '+fmtDateHe(date)+'. להחליף אותה בנתונים הנוכחיים?')) return;
+    if (!await uiConfirm('כבר קיימת שמירה לתאריך '+fmtDateHe(date)+'. להחליף אותה בנתונים הנוכחיים?')) return;
   }
   if (exIdx >= 0) snaps[exIdx] = sn; else snaps.push(sn);
   saveJson(LS.snaps, snaps);
@@ -1825,11 +1825,11 @@ document.getElementById('btnSnap').onclick = takeSnapshot;
 const menu = document.getElementById('toolsMenu');
 const TOOLS_PW = 'lease26'; // סיסמת תפריט כלים
 let toolsUnlocked = false;  // נשמר עד סגירת האפליקציה
-document.getElementById('btnMenu').onclick = e => {
+document.getElementById('btnMenu').onclick = async e => {
   e.stopPropagation();
   if (menu.classList.contains('open')){ menu.classList.remove('open'); return; }
   if (!toolsUnlocked){
-    const pw = prompt('תפריט הכלים מוגן בסיסמה — הזינו סיסמה:');
+    const pw = await uiPrompt('תפריט הכלים מוגן בסיסמה — הזינו סיסמה:');
     if (pw === null) return;
     if (pw !== TOOLS_PW){ toast('⚠️ סיסמה שגויה'); return; }
     toolsUnlocked = true;
@@ -1851,8 +1851,8 @@ document.getElementById('restoreInput').onchange = e => {
   r.onload = ev => { try { importBackup(JSON.parse(ev.target.result)); } catch(err){ toast('⚠️ קובץ לא תקין'); } };
   r.readAsText(f); e.target.value='';
 };
-document.getElementById('mClearNotes').onclick = () => {
-  if (confirm('למחוק את כל ההערות, היסטוריית הגבייה ושיוכי "לטיפול" של כל הלקוחות (אצל כל המשתמשים)? פעולה זו אינה הפיכה (מומלץ לבצע גיבוי קודם).')){
+document.getElementById('mClearNotes').onclick = async () => {
+  if (await uiConfirm('למחוק את כל ההערות, היסטוריית הגבייה ושיוכי "לטיפול" של כל הלקוחות (אצל כל המשתמשים)? פעולה זו אינה הפיכה (מומלץ לבצע גיבוי קודם).')){
     const now = new Date().toISOString();
     for (const k in notes) notes[k] = {t:'', u:now};
     for (const k in histNotes) histNotes[k] = {t:'', u:now};
@@ -1864,10 +1864,10 @@ document.getElementById('mClearNotes').onclick = () => {
 };
 document.getElementById('mSnapMgr').onclick = () => { renderSnapMgr(); document.getElementById('snapOverlay').classList.add('open'); };
 document.getElementById('snapClose').onclick = () => document.getElementById('snapOverlay').classList.remove('open');
-document.getElementById('snapOverlay').addEventListener('click', e => {
+document.getElementById('snapOverlay').addEventListener('click', async e => {
   if (e.target.id === 'snapOverlay') document.getElementById('snapOverlay').classList.remove('open');
   const del = e.target.getAttribute('data-deldate');
-  if (del && confirm('למחוק את השמירה מתאריך '+fmtDateHe(del)+'?')){
+  if (del && await uiConfirm('למחוק את השמירה מתאריך '+fmtDateHe(del)+'?')){
     const i = snaps.findIndex(s=>s.date===del);
     if (i >= 0) snaps[i] = {date:del, deleted:true, ts:new Date().toISOString()}; // tombstone — כדי שהמחיקה תסתנכרן
     saveJson(LS.snaps, snaps); scheduleSharedWrite(); renderSnapMgr(); renderTrend();
@@ -2023,7 +2023,7 @@ document.getElementById('mAttList').addEventListener('click', async e => {
   }
   const x = e.target.closest('[data-attdel]');
   if (x){
-    if (!confirm('למחוק את המסמך המצורף? פעולה זו אינה הפיכה.')) return;
+    if (!await uiConfirm('למחוק את המסמך המצורף? פעולה זו אינה הפיכה.')) return;
     await attRemove(x.getAttribute('data-attdel'));
     renderAttachments(modalCode);
     refreshAttCounts().then(()=>renderTable(filtered()));

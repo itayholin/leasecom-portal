@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <script src="supabase.min.js"></script><script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
-<style id="authHide">html{visibility:hidden}</style>
+<script src="ui-dialog.js"></script><style id="authHide">html{visibility:hidden}</style>
 <script>
 /* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
 const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
@@ -2043,7 +2043,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
 $('#settingsBtn').addEventListener('click',async()=>{await renderSettings();$('#setModal').classList.add('show');});
 $('#checkNow').addEventListener('click',()=>checkFolders(['inv','sales'],true));
 $('#checkBtn').addEventListener('click',()=>checkFolders(['inv','sales'],true));
-$('#clearData').addEventListener('click',()=>{if(confirm('למחוק את הנתונים השמורים? בפתיחה הבאה יהיה צורך לטעון את הקבצים מחדש.'))clearSaved();});
+$('#clearData').addEventListener('click',async()=>{if(await uiConfirm('למחוק את הנתונים השמורים? בפתיחה הבאה יהיה צורך לטעון את הקבצים מחדש.'))clearSaved();});
 $('#updYes').addEventListener('click',applyPendingUpdates);
 
 /* ═══════════ v3.0 — עמודות משתמש ב"סה"כ צי" (משועבד / הערות) + קובץ JSON משותף ═══════════

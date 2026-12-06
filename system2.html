@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <script src="supabase.min.js"></script><script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
-<style id="authHide">html{visibility:hidden}</style>
+<script src="ui-dialog.js"></script><style id="authHide">html{visibility:hidden}</style>
 <script>
 /* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
 const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
@@ -1787,10 +1787,10 @@ function buildRow(p,isBase){
 }
 function makeLoanRow(p){return buildRow(p,false);}
 function addLoanFromForm(p){p.id='L'+Date.now();ADDED.push(p);lsSet(LSADD,ADDED);rebuildOverlay();}
-function deleteLoanAt(i){
+async function deleteLoanAt(i){
   const r=ROWS[i]; if(!r)return;
   const nm=String(r[COLI.nm]||'')||'(ללא שם)';
-  if(!confirm('למחוק את ההלוואה "'+nm+'"?\nהפעולה תשפיע על הדשבורד. הלוואות בסיס ניתן להחזיר דרך "שחזר הלוואות שנמחקו".'))return;
+  if(!await uiConfirm('למחוק את ההלוואה "'+nm+'"?\nהפעולה תשפיע על הדשבורד. הלוואות בסיס ניתן להחזיר דרך "שחזר הלוואות שנמחקו".'))return;
   if(r.__id){ADDED=ADDED.filter(p=>p.id!==r.__id);lsSet(LSADD,ADDED);}
   else{DELETED.push(baseKey(r));lsSet(LSDEL,DELETED);}
   rebuildOverlay();
@@ -1798,7 +1798,7 @@ function deleteLoanAt(i){
 function restoreDeleted(){if(!DELETED.length){alert('אין הלוואות בסיס שנמחקו.');return;}DELETED=[];lsSet(LSDEL,DELETED);rebuildOverlay();}
 /* עדכון ריבית בנק ישראל — מוסיף רשומה להיסטוריית הריבית (תאריך תחולה + ריבית); פריים=ב.ישראל+1.5%.
    הריבית חלה מתאריך התחולה והלאה; תשלומים שקדמו לתאריך נשארים לפי הריבית שהייתה בתוקף אז. */
-function updateRate(){
+async function updateRate(){
   const v=parseFloat(document.getElementById('boiInput').value);
   if(!(v>=0&&v<50)){alert('יש להזין ריבית בנק ישראל תקינה (באחוזים).');return;}
   const dEl=document.getElementById('boiDate'),today=new Date(),t0=new Date(today.getFullYear(),today.getMonth(),today.getDate());
@@ -1807,7 +1807,7 @@ function updateRate(){
     eff=parseDMY(dEl.value);
     if(!eff){alert('תאריך התחולה אינו תקין.\nיש להזין תאריך קיים בפורמט DD/MM/YYYY (לדוגמה 31/12/2026).');return;}
   }
-  if(d0(eff)<d0(t0)&&!confirm('תאריך התחולה הוא בעבר ('+fmtDMY(eff)+').\nהריבית תחושב מחדש מאותו תאריך, ויתרות הלוואות שפיצר עשויות להשתנות מעט.\nלהמשיך?'))return;
+  if(d0(eff)<d0(t0)&&!await uiConfirm('תאריך התחולה הוא בעבר ('+fmtDMY(eff)+').\nהריבית תחושב מחדש מאותו תאריך, ויתרות הלוואות שפיצר עשויות להשתנות מעט.\nלהמשיך?'))return;
   const iso=eff.getFullYear()+'-'+String(eff.getMonth()+1).padStart(2,'0')+'-'+String(eff.getDate()).padStart(2,'0');
   RATEH=RATEH.filter(e=>e.from!==iso);RATEH.push({from:iso,boi:v/100});
   applyRateSettings();markDirty();
@@ -1826,9 +1826,9 @@ function renderRateTable(){
     return '<tr'+(i===curIdx?' class="ratecur"':'')+'><td>'+fmtDMY(new Date(e.ms))+(i===curIdx?' <span class="ratetag">בתוקף היום</span>':'')+'</td><td class="'+(diff>1e-9?'rateup':(diff<-1e-9?'ratedown':''))+'">'+chg+'</td><td><b>'+(e.boi*100).toFixed(2)+'%</b></td>'
       +'<td>'+(RATE_T.length>1?'<button class="calcdel" title="מחיקת רשומה" onclick="deleteRateEntry(\''+e.from+'\')">🗑</button>':'')+'</td></tr>';}).join('');
 }
-function deleteRateEntry(from){
+async function deleteRateEntry(from){
   if(RATE_T.length<=1)return;
-  if(!confirm('למחוק את עדכון הריבית מתאריך '+fmtDMY(toLocalDate(from))+'?\nהחישובים יתעדכנו בהתאם.'))return;
+  if(!await uiConfirm('למחוק את עדכון הריבית מתאריך '+fmtDMY(toLocalDate(from))+'?\nהחישובים יתעדכנו בהתאם.'))return;
   RATEH=RATEH.filter(e=>e.from!==from);applyRateSettings();markDirty();rebuildOverlay();renderRateTable();
 }
 
@@ -2673,14 +2673,14 @@ function calcToggle(id){
 function calcExpandAll(open){
   CALC_OPEN=open?new Set(CALC.map(p=>p.id)):new Set();renderCalc();
 }
-function calcDelete(id){
+async function calcDelete(id){
   const p=CALC.find(x=>x.id===id);if(!p)return;
-  if(!confirm('למחוק את לוח הסילוקין "'+p.name+'"?\n(לוח לדוגמה בלבד — לא משפיע על נתוני המערכת)'))return;
+  if(!await uiConfirm('למחוק את לוח הסילוקין "'+p.name+'"?\n(לוח לדוגמה בלבד — לא משפיע על נתוני המערכת)'))return;
   CALC=CALC.filter(x=>x.id!==id);CALC_OPEN.delete(id);calcSave();renderCalc();
 }
-function calcClearAll(){
+async function calcClearAll(){
   if(!CALC.length){alert('אין לוחות למחיקה.');return;}
-  if(!confirm('למחוק את כל '+CALC.length+' הלוחות לדוגמה?\n(לא משפיע על נתוני המערכת)'))return;
+  if(!await uiConfirm('למחוק את כל '+CALC.length+' הלוחות לדוגמה?\n(לא משפיע על נתוני המערכת)'))return;
   CALC=[];CALC_OPEN=new Set();calcSave();renderCalc();
 }
 /* ---- ייצוא לאקסל והדפסה ---- */

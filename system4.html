@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <script src="supabase.min.js"></script><script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>')</script>
-<style id="authHide">html{visibility:hidden}</style>
+<script src="ui-dialog.js"></script><style id="authHide">html{visibility:hidden}</style>
 <script>
 /* ====== Supabase — אותם ערכים כמו ב-index.html ====== */
 const SUPABASE_URL      = 'https://gdqvmgkyxvyifhrfaqgo.supabase.co';
@@ -899,7 +899,7 @@ async function saveRecord(){
   }finally{ $('#btnSave').disabled=false; }
 }
 async function deleteRecord(){
-  if(!editing||!confirm('למחוק את התביעה '+(editing.claimNumber||'')+'? פעולה זו אינה הפיכה.'))return;
+  if(!editing||!await uiConfirm('למחוק את התביעה '+(editing.claimNumber||'')+'? פעולה זו אינה הפיכה.'))return;
   try{ await saveRecordToDisk({id:editing.id},true); toast('התביעה נמחקה','ok'); closeOv('#ovRec'); }
   catch(e){ toast('שגיאה במחיקה: '+e.message,'err'); }
 }
