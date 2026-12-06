@@ -1049,7 +1049,7 @@ const ACCESS={admin:false,perms:{},uid:null};
 function permKey(s){ if(isExt(s)) return s.id; const u=String(s.url||'').split('?')[0].split('#')[0]; return (u.split('/').pop()||'').replace(/\.html?$/i,'')||s.id; }
 async function loadAccess(){
   try{
-    const {data}=await sb.auth.getUser(); const uid=data&&data.user&&data.user.id; ACCESS.uid=uid;
+    const {data}=await sb.auth.getUser(); const uid=data&&data.user&&data.user.id; ACCESS.uid=uid; ACCESS.email=String((data&&data.user&&data.user.email)||'').toLowerCase();
     const pr=await sb.from('portal_profiles').select('is_admin').eq('user_id',uid).maybeSingle();
     ACCESS.admin=!!(pr.data&&pr.data.is_admin);
     const pm=await sb.from('portal_permissions').select('system_key,level').eq('user_id',uid);
@@ -1057,9 +1057,10 @@ async function loadAccess(){
   }catch(e){ ACCESS.admin=false; ACCESS.perms={}; }
 }
 function applyAccess(){
-  if(ACCESS.admin){ $('#btnPerms').style.display=''; return; }
+  /* תפריטי הניהול (ניהול מערכות / הגדרות / הרשאות משתמשים) — אך ורק לבעל המערכת */
+  if(ACCESS.admin&&ACCESS.email==='itayholin@gmail.com'){ $('#btnPerms').style.display=''; return; }
   window.__noPersist=true;
-  SYS=SYS.filter(s=>ACCESS.perms[permKey(s)]);
+  if(!ACCESS.admin) SYS=SYS.filter(s=>ACCESS.perms[permKey(s)]);
   ensureCats();
   $('#btnManage').style.display='none'; $('#btnSettings').style.display='none';
 }
