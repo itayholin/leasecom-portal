@@ -2040,6 +2040,21 @@ App.auth = (function () {
     return currentUser;
   }
 
+  /* כניסה אוטומטית לפי המשתמש המחובר לפורטל (Supabase) — ללא בחירת שם וללא סיסמה נפרדת */
+  function cloudLogin() {
+    return window.sb.auth.getSession().then(function (r) {
+      var email = ((r.data && r.data.session && r.data.session.user && r.data.session.user.email) || '').toLowerCase();
+      if (!email) throw new Error('לא זוהה משתמש מחובר. התחבר מחדש דרך הפורטל.');
+      return restoreSession().then(function (cur) {
+        if (cur && (cur.email || '').toLowerCase() === email) return cur;
+        var existing = findByEmail(email);
+        var p = existing ? Promise.resolve(existing.id)
+          : createUser({ email: email, name: email.split('@')[0], role: hasAnyUser() ? 'user' : 'admin' });
+        return p.then(function (id) { return App.store.flush().then(function () { return signIn(id); }); });
+      });
+    });
+  }
+
   function user() { return currentUser; }
   function isAdmin() { return !!currentUser && currentUser.role === 'admin'; }
   function isManager() { return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager'); }
@@ -2052,7 +2067,7 @@ App.auth = (function () {
     createUser: createUser, purgeLegacyCredentials: purgeLegacyCredentials,
     signIn: signIn, signOut: signOut, restoreSession: restoreSession, refreshCurrent: refreshCurrent,
     user: user, isAdmin: isAdmin, isManager: isManager, canSeeAllTasks: canSeeAllTasks,
-    hasAnyUser: hasAnyUser
+    hasAnyUser: hasAnyUser, cloudLogin: cloudLogin
   };
 })();
 
@@ -3927,7 +3942,7 @@ App.views.profile = (function () {
             'ההגנה על הנתונים היא <b>הרשאות השיתוף של התיקייה</b>: רק מי שהתיקייה המשותפת ' +
             'משותפת איתו יכול לפתוח את המערכת. התפקידים משמשים לחלוקת תצוגה בצוות, לא כמחסום אבטחה.' +
           '</div></div>' +
-          '<button class="btn btn-secondary" data-switch-user>החלפת משתמש</button>' +
+          '<button class="btn btn-secondary" data-switch-user style="display:none">החלפת משתמש</button>' +
         '</div>' +
       '</div>' +
 
@@ -4404,7 +4419,7 @@ App.layout = (function () {
                  '<span class="nav-ico">' + item.icon + '</span><span>' + esc(item.label) + '</span></button>';
              }).join('') +
           '<div class="sidebar-footer">' +
-            '<button class="nav-link" data-logout><span class="nav-ico">🔄</span><span>החלפת משתמש</span></button>' +
+            '<button class="nav-link" data-logout style="display:none"><span class="nav-ico">🔄</span><span>החלפת משתמש</span></button>' +
           '</div>' +
         '</nav>' +
         '<div>' +
@@ -4773,14 +4788,8 @@ App.router = (function () {
     App.domain.ensureDefaultCategories();
     // ניקוי גיבובי סיסמאות שנשארו ממערכות שהוקמו בגרסה הקודמת
     App.auth.purgeLegacyCredentials();
-    if (!App.auth.hasAnyUser()) {
-      App.views.auth.renderSetup(root, function () { startApp(); });
-      return;
-    }
-    App.auth.restoreSession().then(function (user) {
-      if (user) startApp();
-      else App.views.auth.renderLogin(root, function () { startApp(); });
-    });
+    App.auth.cloudLogin().then(function () { startApp(); })
+      .catch(function (err) { fail('אין אפשרות להיכנס למערכת', err.message || ''); });
   }
 
   loading('מאתחל…');

@@ -270,6 +270,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
   <label for="agPass">סיסמה</label><input id="agPass" type="password" autocomplete="current-password" required>
   <div class="ag-err" id="agErr" role="alert"></div>
   <button type="submit" id="agBtn">התחברות</button>
+  <button type="button" id="agForgot" style="background:none;color:var(--accent);width:auto;padding:10px 0 0;font-size:13px;font-weight:500">שכחתי סיסמה</button>
 </form></div>
 <div class="app">
   <!-- SIDEBAR -->
@@ -292,6 +293,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
       <div class="tools">
         <div class="cfg-pill" id="cfgStatus" title="קובץ הגדרות: לא מחובר"><span class="dot"></span><span class="txt" id="cfgTxt">לא מחובר</span></div>
         <button class="tool-btn" id="btnCfgReconnect" title="חבר מחדש לקובץ ההגדרות" data-icon="link"></button>
+        <button class="tool-btn" id="btnChangePw" title="שינוי סיסמה" style="width:auto;padding:0 10px;font-size:12px">שינוי סיסמה</button>
         <button class="tool-btn" id="btnLogout" title="התנתק" style="width:auto;padding:0 10px;font-size:12px">התנתק</button>
         <button class="tool-btn" id="btnHome" title="מסך הבית של הפורטל (ממזער מערכות פתוחות)" data-icon="home"></button>
         <button class="tool-btn" id="btnSplit" title="תצוגה מפוצלת — זה לצד זה" data-icon="split" disabled></button>
@@ -315,6 +317,16 @@ body.zen .sidebar,body.zen .tabbar{display:none}
 <!-- MANAGE MODAL -->
 <div class="overlay" id="ovManage"><div class="modal"><div class="modal-h"><span class="ic-slot" data-icon="gear" style="font-size:18px;color:var(--accent2)"></span><span class="mt">ניהול מערכות</span><button class="x" data-close data-icon="xmark"></button></div>
   <div class="modal-b" id="manageBody"></div>
+</div></div>
+
+<!-- CHANGE PASSWORD MODAL -->
+<div class="overlay" id="ovPw"><div class="modal" style="max-width:420px"><div class="modal-h"><span class="mt">שינוי סיסמה</span><button class="x" data-close data-icon="xmark"></button></div>
+  <div class="modal-b"><div style="display:flex;flex-direction:column;gap:10px">
+    <input id="pwNew1" type="password" placeholder="סיסמה חדשה (8 תווים לפחות)" autocomplete="new-password" style="padding:9px 11px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)">
+    <input id="pwNew2" type="password" placeholder="אימות סיסמה" autocomplete="new-password" style="padding:9px 11px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)">
+    <div id="pwMsg" style="min-height:18px;font-size:13px"></div>
+    <button class="btn btn-primary" id="pwSave" type="button" style="justify-content:center">שמירה</button>
+  </div></div>
 </div></div>
 
 <!-- PERMISSIONS MODAL -->
@@ -1123,6 +1135,15 @@ async function init(){
   $('#btnManage').addEventListener('click',openManage);
   $('#btnSettings').addEventListener('click',openSettings);
   $('#btnPerms').addEventListener('click',openPerms);
+  $('#btnChangePw').addEventListener('click',()=>{ $('#pwNew1').value=''; $('#pwNew2').value=''; $('#pwMsg').textContent=''; $('#ovPw').classList.add('open'); });
+  $('#pwSave').addEventListener('click',async()=>{
+    const p1=$('#pwNew1').value, p2=$('#pwNew2').value, m=$('#pwMsg'); m.style.color='#f87171';
+    if(p1.length<8){ m.textContent='הסיסמה חייבת להכיל לפחות 8 תווים'; return; }
+    if(p1!==p2){ m.textContent='הסיסמאות אינן זהות'; return; }
+    const {error}=await sb.auth.updateUser({password:p1});
+    if(error){ m.textContent='שגיאה: '+error.message; return; }
+    $('#ovPw').classList.remove('open'); toast('הסיסמה שונתה');
+  });
   $('#collapseBtn').innerHTML=icon('angles-right');
   $('#collapseBtn').addEventListener('click',()=>{ document.body.classList.toggle('collapsed'); const c=document.body.classList.contains('collapsed'); $('#collapseBtn').innerHTML=icon(c?'angles-left':'angles-right'); localStorage.setItem('portal_collapsed',c?'1':'0'); setTimeout(fixHeights,240); });
   if(localStorage.getItem('portal_collapsed')==='1'){ document.body.classList.add('collapsed'); $('#collapseBtn').innerHTML=icon('angles-left'); }
@@ -1163,24 +1184,48 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 (function(){
   const gate=document.getElementById('authGate'), form=document.getElementById('authForm');
   const err=document.getElementById('agErr'), btn=document.getElementById('agBtn');
-  let started=false;
+  let started=false; let recovering=/type=recovery/.test(location.hash);
   if(!window.supabase || /PASTE_/.test(SUPABASE_URL+SUPABASE_ANON_KEY)){
     err.textContent='יש להגדיר SUPABASE_URL ו-SUPABASE_ANON_KEY בקוד.'; btn.disabled=true; return;
   }
   const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
   window.sb=sb;
+  function showRecovery(){
+    if(document.getElementById('recForm')) return;
+    form.style.display='none';
+    const f=document.createElement('form'); f.id='recForm'; f.className='ag-card'; f.autocomplete='off';
+    f.innerHTML='<h1>הגדרת סיסמה חדשה</h1><p class="sub">הזן סיסמה חדשה לחשבון שלך</p><label>סיסמה חדשה (8 תווים לפחות)</label><input id="rcP1" type="password" autocomplete="new-password" required><label>אימות סיסמה</label><input id="rcP2" type="password" autocomplete="new-password" required><div class="ag-err" id="rcErr" role="alert"></div><button type="submit">שמירה והמשך</button>';
+    gate.appendChild(f);
+    f.addEventListener('submit',async e=>{
+      e.preventDefault(); const p1=f.querySelector('#rcP1').value, p2=f.querySelector('#rcP2').value, er=f.querySelector('#rcErr');
+      if(p1.length<8){ er.textContent='הסיסמה חייבת להכיל לפחות 8 תווים'; return; }
+      if(p1!==p2){ er.textContent='הסיסמאות אינן זהות'; return; }
+      const {error}=await sb.auth.updateUser({password:p1});
+      if(error){ er.textContent='שגיאה: '+error.message; return; }
+      recovering=false; history.replaceState(null,'',location.pathname+location.search); f.remove(); form.style.display=''; 
+      const r=await sb.auth.getSession(); apply(r.data&&r.data.session);
+    });
+  }
   function apply(session){
+    if(session&&recovering){ gate.style.display='flex'; showRecovery(); return; }
     if(session){ gate.style.display='none'; if(!started){ started=true; window.startPortal(); } }
     else if(started){ location.reload(); }
     else { gate.style.display='flex'; }
   }
   sb.auth.getSession().then(r=>apply(r.data&&r.data.session));
-  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_OUT')apply(null); else if(session)apply(session); });
+  sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='PASSWORD_RECOVERY'){ recovering=true; apply(session); } else if(ev==='SIGNED_OUT')apply(null); else if(session)apply(session); });
   form.addEventListener('submit',async e=>{
     e.preventDefault(); err.textContent=''; btn.disabled=true; btn.textContent='מתחבר...';
     const {error}=await sb.auth.signInWithPassword({email:document.getElementById('agEmail').value.trim(),password:document.getElementById('agPass').value});
     btn.disabled=false; btn.textContent='התחברות';
     if(error) err.textContent=/invalid/i.test(error.message)?'אימייל או סיסמה שגויים':'שגיאת התחברות: '+error.message;
+  });
+  document.getElementById('agForgot').addEventListener('click',async()=>{
+    const em=document.getElementById('agEmail').value.trim(); err.style.color='';
+    if(!em){ err.textContent='הזן את כתובת האימייל שלך ואז לחץ שוב על "שכחתי סיסמה"'; return; }
+    const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+    if(error){ err.textContent='שגיאה: '+error.message; return; }
+    err.style.color='var(--ink2)'; err.textContent='אם הכתובת רשומה במערכת, נשלח אליה קישור לאיפוס הסיסמה.';
   });
   document.getElementById('btnLogout').addEventListener('click',()=>sb.auth.signOut());
 })();
