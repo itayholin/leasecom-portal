@@ -1008,7 +1008,7 @@ function renderManage(showForm,formData){
     $('#btnCheck').addEventListener('click',async()=>{ $('#btnCheck').textContent='בודק…'; await checkStatus(); renderManage(); });
     $('#btnAddNew').addEventListener('click',()=>{editingId=null;renderManage(true,{name:'',category:'',url:'',icon:'window-maximize'});});
     $$('#manageBody [data-edit]').forEach(x=>x.addEventListener('click',()=>{const s=byId(x.dataset.edit);editingId=s.id;renderManage(true,{...s});}));
-    $$('#manageBody [data-del]').forEach(x=>x.addEventListener('click',async()=>{const s=byId(x.dataset.del);if(s&&confirm('למחוק את "'+s.name+'"?')){await removeSystem(s.id);renderManage();}}));
+    $$('#manageBody [data-del]').forEach(x=>x.addEventListener('click',async()=>{const s=byId(x.dataset.del);if(s&&await uiConfirm('למחוק את "'+s.name+'"?','מחיקה')){await removeSystem(s.id);renderManage();}}));
   } else {
     const d=formData; const isEdit=!!editingId;
     const cats=[...new Set(SYS.map(s=>s.category||'כללי'))];
@@ -1046,6 +1046,31 @@ function esc(s){return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<
 function escAttr(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 /* ---------- init ---------- */
+/* ---------- חלונות אישור/קלט פנימיים (במקום confirm/prompt של הדפדפן, שמציגים את כתובת האתר) ---------- */
+function uiDialog(msg,opts){
+  opts=opts||{};
+  return new Promise(res=>{
+    const ov=document.createElement('div'); ov.className='overlay open'; ov.style.zIndex='100000'; ov.style.alignItems='center'; ov.dir='rtl';
+    const m=document.createElement('div'); m.className='modal'; m.style.maxWidth='400px';
+    const b=document.createElement('div'); b.className='modal-b'; b.style.maxHeight='none';
+    const p=document.createElement('div'); p.style.cssText='font-size:15px;line-height:1.6;margin-bottom:14px;white-space:pre-wrap'; p.textContent=msg; b.appendChild(p);
+    let inp=null;
+    if(opts.input){ inp=document.createElement('input'); inp.type='text'; inp.value=opts.value||''; inp.dir='ltr'; inp.style.cssText='width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);margin-bottom:14px'; b.appendChild(inp); }
+    const row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;justify-content:flex-start';
+    const ok=document.createElement('button'); ok.className='btn btn-primary'; ok.textContent=opts.okText||'אישור';
+    const no=document.createElement('button'); no.className='btn btn-line'; no.textContent='ביטול';
+    row.appendChild(ok); row.appendChild(no); b.appendChild(row); m.appendChild(b); ov.appendChild(m); document.body.appendChild(ov);
+    const done=v=>{ document.removeEventListener('keydown',key,true); ov.remove(); res(v); };
+    const key=e=>{ if(e.key==='Escape'){ e.stopPropagation(); done(opts.input?null:false); } else if(e.key==='Enter'){ e.preventDefault(); done(opts.input?inp.value:true); } };
+    document.addEventListener('keydown',key,true);
+    ok.addEventListener('click',()=>done(opts.input?inp.value:true));
+    no.addEventListener('click',()=>done(opts.input?null:false));
+    ov.addEventListener('mousedown',e=>{ if(e.target===ov) done(opts.input?null:false); });
+    setTimeout(()=>{ (inp||ok).focus(); if(inp)inp.select(); },30);
+  });
+}
+const uiConfirm=(msg,okText)=>uiDialog(msg,{okText});
+const uiPrompt=(msg,value)=>uiDialog(msg,{input:true,value});
 /* ---------- הרשאות משתמשים (שכבות 2+3) ---------- */
 const ACCESS={admin:false,perms:{},uid:null};
 function permKey(s){ if(isExt(s)) return s.id; const u=String(s.url||'').split('?')[0].split('#')[0]; return (u.split('/').pop()||'').replace(/\.html?$/i,'')||s.id; }
@@ -1113,8 +1138,8 @@ async function renderPerms(){
     const m2=$('#permsBody').querySelector('#nuMsg'); const bx=$('#newUserBox'); if(bx)bx.open=true;
     if(m2) m2.innerHTML='✅ המשתמש <b dir="ltr">'+esc(email)+'</b> נוצר. סיסמה: <b dir="ltr" style="user-select:all">'+esc(password)+'</b> — מסור אותה למשתמש (לא תוצג שוב).';
   });
-  const pr2=$('#puReset'); if(pr2) pr2.addEventListener('click',async()=>{ const p=prompt('סיסמה חדשה ל-'+u.email+' (8 תווים לפחות):',genPass()); if(!p)return; const r=await adminCall({action:'reset_password',user_id:u.user_id,password:p}); toast(r.error?('שגיאה: '+r.error.message):'הסיסמה עודכנה'); });
-  const pd=$('#puDel'); if(pd) pd.addEventListener('click',async()=>{ if(!confirm('למחוק לצמיתות את המשתמש '+u.email+'?'))return; const r=await adminCall({action:'delete',user_id:u.user_id}); if(r.error){ toast('שגיאה: '+r.error.message); return; } permsSel=null; toast('המשתמש נמחק'); renderPerms(); });
+  const pr2=$('#puReset'); if(pr2) pr2.addEventListener('click',async()=>{ const p=await uiPrompt('סיסמה חדשה ל-'+u.email+' (8 תווים לפחות):',genPass()); if(!p)return; const r=await adminCall({action:'reset_password',user_id:u.user_id,password:p}); toast(r.error?('שגיאה: '+r.error.message):'הסיסמה עודכנה'); });
+  const pd=$('#puDel'); if(pd) pd.addEventListener('click',async()=>{ if(!(await uiConfirm('למחוק לצמיתות את המשתמש '+u.email+'?','מחיקה')))return; const r=await adminCall({action:'delete',user_id:u.user_id}); if(r.error){ toast('שגיאה: '+r.error.message); return; } permsSel=null; toast('המשתמש נמחק'); renderPerms(); });
   const adm=$('#permAdmin'); if(adm) adm.addEventListener('change',async e=>{ const r=await sb.from('portal_profiles').update({is_admin:e.target.checked}).eq('user_id',u.user_id); if(r.error){ toast('שגיאה: '+r.error.message); } else toast('עודכן'); renderPerms(); });
   b.querySelectorAll('select[data-k]').forEach(x=>x.addEventListener('change',async()=>{ const r=await setLevel(u.user_id,x.dataset.k,x.value); if(r&&r.error)toast('שגיאה: '+r.error.message); else toast('נשמר'); }));
   b.querySelectorAll('[data-all]').forEach(x=>x.addEventListener('click',async()=>{ for(const s of SYS){ await setLevel(u.user_id,permKey(s),x.dataset.all); } toast('עודכן'); renderPerms(); }));
@@ -1181,7 +1206,7 @@ async function init(){
   $('#logoBtn').addEventListener('click',showDashboard);
   $('#btnRefresh').addEventListener('click',refreshActive);
   $('#btnPopout').addEventListener('click',popoutActive);
-  $('#btnCloseAll').addEventListener('click',()=>{ if(openTabs.length&&confirm('לסגור את כל הלשוניות?'))closeAll(); });
+  $('#btnCloseAll').addEventListener('click',async()=>{ if(openTabs.length&&await uiConfirm('לסגור את כל הלשוניות?','סגירה'))closeAll(); });
   $('#veIc').innerHTML=icon('warn');
   $('#ecOpen').addEventListener('click',()=>{ if(activeId&&isExt(activeId))openExternal(activeId); });
   $('#ecClose').addEventListener('click',()=>{ if(activeId&&isExt(activeId))closeExternalWindow(activeId); });
