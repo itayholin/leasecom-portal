@@ -271,7 +271,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
   <label for="agPass">סיסמה</label><input id="agPass" type="password" autocomplete="current-password" required>
   <div class="ag-err" id="agErr" role="alert"></div>
   <button type="submit" id="agBtn">התחברות</button>
-  <button type="button" id="agForgot" style="background:none;color:var(--accent);width:auto;padding:10px 0 0;font-size:13px;font-weight:500">שכחתי סיסמה</button>
+  <button type="button" id="agForgot" style="background:none;color:var(--accent);width:auto;padding:10px 0 0;font-size:13px;font-weight:500">איפוס סיסמה (שכחתי סיסמה)</button>
 </form></div>
 <div class="app">
   <!-- SIDEBAR -->
@@ -1205,8 +1205,12 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       if(p1!==p2){ er.textContent='הסיסמאות אינן זהות'; return; }
       const {error}=await sb.auth.updateUser({password:p1,data:{must_change_password:false}});
       if(error){ er.textContent='שגיאה: '+error.message; return; }
-      recovering=false; history.replaceState(null,'',location.pathname+location.search); f.remove(); form.style.display=''; 
-      const r=await sb.auth.getSession(); apply(r.data&&r.data.session);
+      recovering=false; history.replaceState(null,'',location.pathname+location.search);
+      const em=(await sb.auth.getUser()).data.user; await sb.auth.signOut();
+      f.remove(); form.style.display=''; gate.style.display='flex';
+      if(em&&em.email) document.getElementById('agEmail').value=em.email;
+      document.getElementById('agPass').value='';
+      err.style.color='var(--ink2)'; err.textContent='הסיסמה עודכנה בהצלחה. היכנס עם הסיסמה החדשה.';
     });
   }
   function apply(session){
