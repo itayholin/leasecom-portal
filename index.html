@@ -281,6 +281,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
     </div>
     <div class="search-wrap"><span class="mag" data-icon="magnifying-glass"></span><input id="search" placeholder="חיפוש מערכת..."></div>
     <div class="manage-wrap"><button class="manage-btn" id="btnManage"><span class="ic-slot" data-icon="window-maximize"></span> ניהול מערכות</button><button class="manage-btn" id="btnSettings" style="margin-top:6px"><span class="ic-slot" data-icon="gear"></span> הגדרות</button></div>
+    <div class="manage-wrap" style="padding-top:0"><button class="manage-btn" id="btnPerms" style="display:none"><span class="ic-slot" data-icon="shield"></span> הרשאות משתמשים</button></div>
     <nav class="nav" id="nav"></nav>
   </aside>
 
@@ -314,6 +315,11 @@ body.zen .sidebar,body.zen .tabbar{display:none}
 <!-- MANAGE MODAL -->
 <div class="overlay" id="ovManage"><div class="modal"><div class="modal-h"><span class="ic-slot" data-icon="gear" style="font-size:18px;color:var(--accent2)"></span><span class="mt">ניהול מערכות</span><button class="x" data-close data-icon="xmark"></button></div>
   <div class="modal-b" id="manageBody"></div>
+</div></div>
+
+<!-- PERMISSIONS MODAL -->
+<div class="overlay" id="ovPerms"><div class="modal" style="max-width:820px"><div class="modal-h"><span class="ic-slot" data-icon="shield" style="font-size:18px;color:var(--accent2)"></span><span class="mt">הרשאות משתמשים</span><button class="x" data-close data-icon="xmark"></button></div>
+  <div class="modal-b" id="permsBody"></div>
 </div></div>
 
 <!-- SETTINGS MODAL -->
@@ -655,7 +661,7 @@ function armAutoReconnect(){
     try{ if(await ensurePerm(configHandle)&&await readConfig())afterConnect(); }catch(x){} }
   document.addEventListener('pointerdown',h,true); document.addEventListener('keydown',h,true);
 }
-function saveLocalCache(){ try{ localStorage.setItem(K_SYS,JSON.stringify(SYS)); localStorage.setItem(K_CATORDER,JSON.stringify(CATORDER)); if(background)localStorage.setItem('portal_bg',background); else localStorage.removeItem('portal_bg'); }catch(e){} }
+function saveLocalCache(){ if(window.__noPersist)return; try{ localStorage.setItem(K_SYS,JSON.stringify(SYS)); localStorage.setItem(K_CATORDER,JSON.stringify(CATORDER)); if(background)localStorage.setItem('portal_bg',background); else localStorage.removeItem('portal_bg'); }catch(e){} }
 /* concurrency-safe write: re-read fresh, apply delta, bump version */
 async function commit(mutate){
   if(configHandle){
@@ -1025,10 +1031,59 @@ function esc(s){return String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<
 function escAttr(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 
 /* ---------- init ---------- */
+/* ---------- הרשאות משתמשים (שכבות 2+3) ---------- */
+const ACCESS={admin:false,perms:{},uid:null};
+function permKey(s){ if(isExt(s)) return s.id; const u=String(s.url||'').split('?')[0].split('#')[0]; return (u.split('/').pop()||'').replace(/\.html?$/i,'')||s.id; }
+async function loadAccess(){
+  try{
+    const {data}=await sb.auth.getUser(); const uid=data&&data.user&&data.user.id; ACCESS.uid=uid;
+    const pr=await sb.from('portal_profiles').select('is_admin').eq('user_id',uid).maybeSingle();
+    ACCESS.admin=!!(pr.data&&pr.data.is_admin);
+    const pm=await sb.from('portal_permissions').select('system_key,level').eq('user_id',uid);
+    ACCESS.perms={}; (pm.data||[]).forEach(p=>{ ACCESS.perms[p.system_key]=p.level; });
+  }catch(e){ ACCESS.admin=false; ACCESS.perms={}; }
+}
+function applyAccess(){
+  if(ACCESS.admin){ $('#btnPerms').style.display=''; return; }
+  window.__noPersist=true;
+  SYS=SYS.filter(s=>ACCESS.perms[permKey(s)]);
+  ensureCats();
+  $('#btnManage').style.display='none'; $('#btnSettings').style.display='none';
+}
+let permsSel=null;
+async function openPerms(){ $('#ovPerms').classList.add('open'); await renderPerms(); }
+async function renderPerms(){
+  const b=$('#permsBody'); b.innerHTML='<div style="padding:20px;text-align:center">טוען…</div>';
+  const [pr,pm]=await Promise.all([sb.from('portal_profiles').select('user_id,email,is_admin').order('email'),sb.from('portal_permissions').select('user_id,system_key,level')]);
+  if(pr.error||pm.error){ b.innerHTML='<div style="padding:20px">שגיאה: '+esc((pr.error||pm.error).message)+'</div>'; return; }
+  const users=pr.data||[], perms={};
+  (pm.data||[]).forEach(p=>{ (perms[p.user_id]=perms[p.user_id]||{})[p.system_key]=p.level; });
+  if(!permsSel||!users.some(u=>u.user_id===permsSel)) permsSel=users[0]&&users[0].user_id;
+  const u=users.find(x=>x.user_id===permsSel); if(!u){ b.innerHTML='<div style="padding:20px">אין משתמשים.</div>'; return; }
+  const mine=perms[u.user_id]||{}, self=u.user_id===ACCESS.uid;
+  const sel=(key)=>'<select data-k="'+escAttr(key)+'" '+(u.is_admin?'disabled':'')+' style="padding:6px 8px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink)">'+
+    [['','אין גישה'],['read','קריאה בלבד'],['write','קריאה וכתיבה']].map(o=>'<option value="'+o[0]+'"'+((u.is_admin?'write':(mine[key]||''))===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select>';
+  let h='<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px"><label style="font-weight:600">משתמש:</label><select id="permUser" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);min-width:240px">'+
+    users.map(x=>'<option value="'+x.user_id+'"'+(x.user_id===permsSel?' selected':'')+'>'+esc(x.email||x.user_id)+(x.is_admin?' (מנהל)':'')+'</option>').join('')+'</select>'+
+    '<label style="display:flex;gap:6px;align-items:center;margin-inline-start:auto"><input type="checkbox" id="permAdmin" '+(u.is_admin?'checked':'')+(self?' disabled':'')+'> מנהל מערכת (גישת כתיבה לכל המערכות + ניהול הרשאות)</label></div>';
+  h+='<div style="display:flex;gap:8px;margin-bottom:10px"><span style="align-self:center;color:var(--muted)">הגדר את כל המערכות:</span><button class="btn btn-line" data-all="write" '+(u.is_admin?'disabled':'')+'>כתיבה</button><button class="btn btn-line" data-all="read" '+(u.is_admin?'disabled':'')+'>קריאה</button><button class="btn btn-line" data-all="" '+(u.is_admin?'disabled':'')+'>ללא גישה</button></div>';
+  h+=SYS.map(s=>{ const k=permKey(s); return '<div class="sys-row"><div class="sr-ic">'+icon(s.icon)+'</div><div class="sr-info"><div class="sr-name">'+esc(s.name)+'</div><div class="sr-meta">'+esc(s.category||'כללי')+' · '+esc(k)+'</div></div><div class="sr-act">'+sel(k)+'</div></div>'; }).join('');
+  h+='<p style="color:var(--muted);font-size:12.5px;margin-top:12px">משתמש חדש נוצר ב-Supabase (Authentication ← Add user) ומופיע כאן אוטומטית ללא גישה. ההרשאות נאכפות בשרת — לא רק בתצוגה.</p>';
+  b.innerHTML=h;
+  $('#permUser').addEventListener('change',e=>{ permsSel=e.target.value; renderPerms(); });
+  const adm=$('#permAdmin'); if(adm) adm.addEventListener('change',async e=>{ const r=await sb.from('portal_profiles').update({is_admin:e.target.checked}).eq('user_id',u.user_id); if(r.error){ toast('שגיאה: '+r.error.message); } else toast('עודכן'); renderPerms(); });
+  b.querySelectorAll('select[data-k]').forEach(x=>x.addEventListener('change',async()=>{ const r=await setLevel(u.user_id,x.dataset.k,x.value); if(r&&r.error)toast('שגיאה: '+r.error.message); else toast('נשמר'); }));
+  b.querySelectorAll('[data-all]').forEach(x=>x.addEventListener('click',async()=>{ for(const s of SYS){ await setLevel(u.user_id,permKey(s),x.dataset.all); } toast('עודכן'); renderPerms(); }));
+}
+function setLevel(uid,key,val){
+  if(!val) return sb.from('portal_permissions').delete().eq('user_id',uid).eq('system_key',key);
+  return sb.from('portal_permissions').upsert({user_id:uid,system_key:key,level:val});
+}
 async function init(){
   // inject static icons
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   await loadSystems();
+  await loadAccess(); applyAccess();
   applyBg();
   renderSidebar(); renderDashboard(); renderTabs();
   restoreTabs();
@@ -1039,6 +1094,7 @@ async function init(){
   $('#search').addEventListener('input',renderSidebar);
   $('#btnManage').addEventListener('click',openManage);
   $('#btnSettings').addEventListener('click',openSettings);
+  $('#btnPerms').addEventListener('click',openPerms);
   $('#collapseBtn').innerHTML=icon('angles-right');
   $('#collapseBtn').addEventListener('click',()=>{ document.body.classList.toggle('collapsed'); const c=document.body.classList.contains('collapsed'); $('#collapseBtn').innerHTML=icon(c?'angles-left':'angles-right'); localStorage.setItem('portal_collapsed',c?'1':'0'); setTimeout(fixHeights,240); });
   if(localStorage.getItem('portal_collapsed')==='1'){ document.body.classList.add('collapsed'); $('#collapseBtn').innerHTML=icon('angles-left'); }

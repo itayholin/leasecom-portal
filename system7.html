@@ -20,6 +20,58 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
   window.sb.auth.onAuthStateChange(function(ev){ if(ev==='SIGNED_OUT')toPortal(); });
 })();
 </script>
+<script>
+/* ===== הרשאות מערכת: 0=אין גישה, 1=קריאה, 2=כתיבה (נאכף גם בשרת באמצעות RLS) ===== */
+(function(){
+  if(!window.sb||!window.authReady) return;
+  var key=(location.pathname.split('/').pop()||'').replace(/\.html$/i,'');
+  var st=document.createElement('style'); st.id='authHide2'; st.textContent='html{visibility:hidden}'; document.head.appendChild(st);
+  function show(){ var e=document.getElementById('authHide2'); if(e) e.remove(); }
+  function box(html){ var d=document.createElement('div'); d.setAttribute('dir','rtl'); d.style.cssText=html; return d; }
+  function deny(){
+    var d=box('position:fixed;inset:0;z-index:2147483647;background:#f4f6fb;display:flex;align-items:center;justify-content:center;font:16px Arial,sans-serif;color:#1e293b;text-align:center');
+    d.innerHTML='<div><div style="font-size:40px">🔒</div><h2>אין לך הרשאה למערכת זו</h2><p>פנה למנהל המערכת כדי לקבל גישה.</p></div>';
+    document.documentElement.appendChild(d); show();
+  }
+  var RO={message:'המערכת במצב קריאה בלבד — אין הרשאת כתיבה',code:'42501',details:null,hint:null};
+  function res(){ return {data:null,error:RO,count:null,status:403,statusText:'Forbidden'}; }
+  function noop(){
+    var p=new Proxy(function(){},{
+      get:function(t,k){
+        if(k==='then'||k==='catch'||k==='finally'){ var pr=Promise.resolve(res()); return pr[k].bind(pr); }
+        return function(){ return p; };
+      },
+      apply:function(){ return p; }
+    });
+    return p;
+  }
+  function readOnly(sb){
+    window.READONLY=true;
+    var of=sb.from.bind(sb);
+    sb.from=function(t){ var q=of(t); ['insert','update','upsert','delete'].forEach(function(m){ q[m]=function(){ return noop(); }; }); return q; };
+    var stor=sb.storage, os=stor.from.bind(stor);
+    stor.from=function(b){ var s=os(b); ['upload','remove','update','move','copy'].forEach(function(m){ s[m]=function(){ return Promise.resolve({data:null,error:RO}); }; }); return s; };
+    try{ Object.defineProperty(sb,'storage',{get:function(){ return stor; },configurable:true}); }catch(e){}
+    function badge(){
+      var d=box('position:fixed;bottom:10px;left:10px;z-index:2147483646;background:#b45309;color:#fff;padding:6px 12px;border-radius:999px;font:600 13px Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none');
+      d.textContent='🔒 קריאה בלבד — שינויים לא יישמרו'; document.body.appendChild(d);
+    }
+    if(document.body) badge(); else document.addEventListener('DOMContentLoaded',badge);
+  }
+  var base=window.authReady;
+  window.authReady=base.then(function(ok){
+    if(!ok) return false;
+    return window.sb.rpc('sys_level',{p_key:key}).then(function(r){
+      var lvl=(r&&!r.error&&typeof r.data==='number')?r.data:0;
+      window.SYS_LEVEL=lvl;
+      if(lvl<1){ deny(); return false; }
+      if(lvl<2) readOnly(window.sb);
+      show(); return true;
+    }).catch(function(){ deny(); return false; });
+  });
+})();
+</script>
+
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
