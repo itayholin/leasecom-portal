@@ -835,7 +835,7 @@ let splitRatio=Math.min(0.85,Math.max(0.15,parseFloat(localStorage.getItem('port
 const frameLoading=new Set(), frameError=new Set();
 function makeFrame(id,url){
   const f=document.createElement('iframe'); f.dataset.id=id; frameLoading.add(id); frameError.delete(id);
-  f.addEventListener('load',()=>{ frameLoading.delete(id); frameError.delete(id); if(statusMap[id]!=='missing')setStatus(id,'ok'); updateOverlays(); });
+  f.addEventListener('load',()=>{ try{ window.__idleAttach&&window.__idleAttach(f.contentWindow); }catch(e){} frameLoading.delete(id); frameError.delete(id); if(statusMap[id]!=='missing')setStatus(id,'ok'); updateOverlays(); });
   f.addEventListener('error',()=>{ frameLoading.delete(id); frameError.add(id); setStatus(id,'missing'); updateOverlays(); });
   try{ f.src=url; }catch(e){ frameLoading.delete(id); frameError.add(id); }
   $('#viewport').appendChild(f); frames[id]=f; return f;
@@ -1123,11 +1123,34 @@ function setLevel(uid,key,val){
   if(!val) return sb.from('portal_permissions').delete().eq('user_id',uid).eq('system_key',key);
   return sb.from('portal_permissions').upsert({user_id:uid,system_key:key,level:val});
 }
+/* ---------- נעילה אוטומטית אחרי 30 דקות ללא פעילות ---------- */
+(function(){
+  const LIMIT=30*60*1000, KEY='portal_last_activity';
+  let lastWrite=0, locking=false;
+  function touch(){ const n=Date.now(); if(n-lastWrite>5000){ lastWrite=n; try{ localStorage.setItem(KEY,String(n)); }catch(e){} } }
+  const EV=['mousemove','mousedown','keydown','wheel','touchstart','scroll','click'];
+  function attach(win){ if(!win||win.__idleBound) return; try{ win.__idleBound=true; EV.forEach(e=>win.addEventListener(e,touch,{passive:true,capture:true})); }catch(err){} }
+  window.__idleAttach=attach;
+  async function lock(){
+    if(locking) return; locking=true;
+    try{ localStorage.removeItem(KEY); await sb.auth.signOut(); }catch(e){}
+    location.reload();
+  }
+  function check(){ const last=Number(localStorage.getItem(KEY)||0); if(last&&Date.now()-last>LIMIT) lock(); }
+  window.startIdleLock=function(){
+    const last=Number(localStorage.getItem(KEY)||0);
+    if(last&&Date.now()-last>LIMIT){ lock(); return; }
+    lastWrite=0; touch(); attach(window);
+    document.querySelectorAll('#viewport iframe').forEach(f=>{ try{ attach(f.contentWindow); }catch(e){} });
+    setInterval(check,30000);
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) check(); });
+  };
+})();
 async function init(){
   // inject static icons
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   await loadSystems();
-  await loadAccess(); applyAccess();
+  await loadAccess(); applyAccess(); window.startIdleLock();
   $('#whoami').textContent=ACCESS.email||''; $('#whoami').title=ACCESS.email||'';
   try{ const gu=await sb.auth.getUser(); const um=gu.data&&gu.data.user&&gu.data.user.user_metadata;
     if(um&&um.must_change_password){ $('#pwNew1').value=''; $('#pwNew2').value=''; $('#pwMsg').textContent=''; $('#ovPw .mt').textContent='בחירת סיסמה אישית'; $('#pwMsg').insertAdjacentHTML('beforebegin','<div style="font-size:13px;color:var(--ink2)">התחברת עם סיסמה ראשונית שנמסרה לך. בחר/י סיסמה אישית כדי להמשיך.</div>'); $('#ovPw').classList.add('open','forced'); } }catch(e){}
@@ -1229,6 +1252,7 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
     e.preventDefault(); err.textContent=''; btn.disabled=true; btn.textContent='מתחבר...';
     const {error}=await sb.auth.signInWithPassword({email:document.getElementById('agEmail').value.trim(),password:document.getElementById('agPass').value});
     btn.disabled=false; btn.textContent='התחברות';
+    if(!error){ try{ localStorage.setItem('portal_last_activity',String(Date.now())); }catch(e){} }
     if(error) err.textContent=/invalid/i.test(error.message)?'אימייל או סיסמה שגויים':'שגיאת התחברות: '+error.message;
   });
   document.getElementById('agForgot').addEventListener('click',async()=>{
@@ -1238,7 +1262,7 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
     if(error){ err.textContent='שגיאה: '+error.message; return; }
     err.style.color='var(--ink2)'; err.textContent='אם הכתובת רשומה במערכת, נשלח אליה קישור לאיפוס הסיסמה.';
   });
-  document.getElementById('btnLogout').addEventListener('click',()=>sb.auth.signOut());
+  document.getElementById('btnLogout').addEventListener('click',()=>{ try{ localStorage.removeItem('portal_last_activity'); }catch(e){} sb.auth.signOut(); });
 })();
 </script>
 </body>
