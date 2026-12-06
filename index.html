@@ -260,6 +260,7 @@ body.zen .sidebar,body.zen .tabbar{display:none}
 #authGate input:focus{outline:none;border-color:var(--accent)}
 #authGate button{width:100%;border:0;border-radius:9px;padding:12px;font-size:15px;font-weight:600;cursor:pointer;background:var(--accent-grad,var(--accent));color:#04121f;font-family:inherit}
 #authGate button:disabled{opacity:.6;cursor:default}
+#ovPw.forced [data-close]{display:none}
 #authGate .ag-err{min-height:18px;margin:0 0 12px;font-size:13px;color:var(--bad,#f0574d)}
 </style>
 </head>
@@ -1124,6 +1125,8 @@ async function init(){
   $$('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
   await loadSystems();
   await loadAccess(); applyAccess();
+  try{ const gu=await sb.auth.getUser(); const um=gu.data&&gu.data.user&&gu.data.user.user_metadata;
+    if(um&&um.must_change_password){ $('#pwNew1').value=''; $('#pwNew2').value=''; $('#pwMsg').textContent=''; $('#ovPw .mt').textContent='בחירת סיסמה אישית'; $('#pwMsg').insertAdjacentHTML('beforebegin','<div style="font-size:13px;color:var(--ink2)">התחברת עם סיסמה ראשונית שנמסרה לך. בחר/י סיסמה אישית כדי להמשיך.</div>'); $('#ovPw').classList.add('open','forced'); } }catch(e){}
   applyBg();
   renderSidebar(); renderDashboard(); renderTabs();
   restoreTabs();
@@ -1140,9 +1143,9 @@ async function init(){
     const p1=$('#pwNew1').value, p2=$('#pwNew2').value, m=$('#pwMsg'); m.style.color='#f87171';
     if(p1.length<8){ m.textContent='הסיסמה חייבת להכיל לפחות 8 תווים'; return; }
     if(p1!==p2){ m.textContent='הסיסמאות אינן זהות'; return; }
-    const {error}=await sb.auth.updateUser({password:p1});
+    const {error}=await sb.auth.updateUser({password:p1,data:{must_change_password:false}});
     if(error){ m.textContent='שגיאה: '+error.message; return; }
-    $('#ovPw').classList.remove('open'); toast('הסיסמה שונתה');
+    $('#ovPw').classList.remove('open','forced'); toast('הסיסמה שונתה');
   });
   $('#collapseBtn').innerHTML=icon('angles-right');
   $('#collapseBtn').addEventListener('click',()=>{ document.body.classList.toggle('collapsed'); const c=document.body.classList.contains('collapsed'); $('#collapseBtn').innerHTML=icon(c?'angles-left':'angles-right'); localStorage.setItem('portal_collapsed',c?'1':'0'); setTimeout(fixHeights,240); });
@@ -1168,10 +1171,10 @@ async function init(){
   $('#zenExit').innerHTML=icon('xmark')+' יציאה ממסך מלא';
   $('#zenExit').addEventListener('click',toggleZen);
   document.addEventListener('click',e=>{ if($('#ctxmenu').style.display==='block'&&!e.target.closest('#ctxmenu'))hideCtx(); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ hideCtx(); if(document.body.classList.contains('zen'))toggleZen(); } });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#ovPw.forced')){ hideCtx(); if(document.body.classList.contains('zen'))toggleZen(); } });
   window.addEventListener('resize',hideCtx);
   $$('[data-close]').forEach(x=>x.addEventListener('click',()=>{const o=x.closest('.overlay'); if(o)o.classList.remove('open');}));
-  $$('.overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o)o.classList.remove('open'); }));
+  $$('.overlay').forEach(o=>o.addEventListener('click',e=>{ if(e.target===o&&!o.classList.contains('forced'))o.classList.remove('open'); }));
   checkStatus();
 }
 window.startPortal=init;
@@ -1200,7 +1203,7 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
       e.preventDefault(); const p1=f.querySelector('#rcP1').value, p2=f.querySelector('#rcP2').value, er=f.querySelector('#rcErr');
       if(p1.length<8){ er.textContent='הסיסמה חייבת להכיל לפחות 8 תווים'; return; }
       if(p1!==p2){ er.textContent='הסיסמאות אינן זהות'; return; }
-      const {error}=await sb.auth.updateUser({password:p1});
+      const {error}=await sb.auth.updateUser({password:p1,data:{must_change_password:false}});
       if(error){ er.textContent='שגיאה: '+error.message; return; }
       recovering=false; history.replaceState(null,'',location.pathname+location.search); f.remove(); form.style.display=''; 
       const r=await sb.auth.getSession(); apply(r.data&&r.data.session);
