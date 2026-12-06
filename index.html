@@ -401,6 +401,13 @@ const systems = [
     "icon": "window-maximize"
   },
   {
+    "id": "sys_tsk10",
+    "name": "ניהול משימות בעבודה",
+    "category": "כללי",
+    "url": "system10.html",
+    "icon": "window-maximize"
+  },
+  {
     "id": "sys_fftdes",
     "name": "מנדיי",
     "category": "כללי",
@@ -491,7 +498,7 @@ async function loadSystems(){
     else setCfg('needperm'); } }catch(e){ setCfg('error',e.message); }
   try{const s=JSON.parse(localStorage.getItem(K_SYS));SYS=(Array.isArray(s)&&s.length)?s:JSON.parse(JSON.stringify(systems));}catch(e){SYS=JSON.parse(JSON.stringify(systems));}
   /* מערכות חדשות ברירת-מחדל נוספות אוטומטית גם לדפדפנים שכבר שמרו רשימה (פעם אחת לכל גרסת ברירת-מחדל) */
-  try{ const DV=2; if(Number(localStorage.getItem('portal_defaults_v')||0)<DV){ const have=new Set(SYS.map(x=>x.id)); let add=false; systems.forEach(d=>{ if(!have.has(d.id)){ SYS.push(JSON.parse(JSON.stringify(d))); add=true; } }); localStorage.setItem('portal_defaults_v',String(DV)); if(add)saveLocalCache(); } }catch(e){}
+  try{ const DV=3; if(Number(localStorage.getItem('portal_defaults_v')||0)<DV){ const have=new Set(SYS.map(x=>x.id)); let add=false; systems.forEach(d=>{ if(!have.has(d.id)){ SYS.push(JSON.parse(JSON.stringify(d))); add=true; } }); localStorage.setItem('portal_defaults_v',String(DV)); if(add)saveLocalCache(); } }catch(e){}
   try{const c=JSON.parse(localStorage.getItem(K_CATORDER)); if(Array.isArray(c))CATORDER=c;}catch(e){}
   initCatOrder();
 }
